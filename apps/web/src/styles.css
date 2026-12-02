@@ -459,6 +459,174 @@ textarea:focus-visible,
   padding-left: 1.25rem;
 }
 
+/* ---- Source documents ------------------------------------------------- */
+
+.document-list {
+  padding-left: 1.25rem;
+}
+
+.field-hint {
+  margin: 0 0 0.4rem;
+  font-size: 0.9rem;
+}
+
+.document-page {
+  max-width: 80rem;
+}
+
+/* Versions and facts on the left, the note text beside them. */
+.document-layout {
+  display: grid;
+  grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.document-side {
+  min-width: 0;
+}
+
+.document-side h2 {
+  margin-top: 0;
+}
+
+/* A file input is as wide as its button and file name; let it shrink on phones. */
+.case-form input[type='file'] {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.version-list {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.version {
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  margin-bottom: 0.4rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid #d8dee4;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  text-align: left;
+  font-weight: normal;
+}
+
+.version--selected {
+  border-color: #0b5cad;
+  box-shadow: inset 4px 0 0 #0b5cad;
+}
+
+.badge {
+  justify-self: start;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: #e7f0fa;
+  color: #0b5cad;
+  font-size: 0.8rem;
+}
+
+.facts--compact {
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+
+.facts code {
+  overflow-wrap: anywhere;
+}
+
+.check--ok::before {
+  content: '✓ ';
+  color: #1a7f37;
+}
+
+.note-lines {
+  margin: 0;
+  padding: 0.5rem 0;
+  list-style: none;
+  border: 1px solid #d8dee4;
+  border-radius: 6px;
+  background: #fff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9rem;
+}
+
+.note-line {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+}
+
+.note-line--selected {
+  background: #fff8c5;
+}
+
+.note-line__number {
+  padding: 0 0.6rem 0 0;
+  border: none;
+  background: none;
+  color: #57606a;
+  text-align: right;
+  font: inherit;
+}
+
+.note-line__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding-right: 0.75rem;
+}
+
+.compare-scroll {
+  overflow-x: auto;
+}
+
+.compare {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  table-layout: fixed;
+}
+
+.compare th {
+  text-align: left;
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid #d8dee4;
+  font-family: system-ui, sans-serif;
+}
+
+.compare td {
+  vertical-align: top;
+  padding: 0 0.6rem;
+}
+
+.compare__number {
+  width: 3rem;
+  color: #57606a;
+  text-align: right;
+}
+
+.compare__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.compare__row--changed .compare__text {
+  background: #fff8c5;
+}
+
+.compare__row--removed td:nth-child(-n + 2) {
+  background: #ffebe9;
+}
+
+.compare__row--added td:nth-child(n + 3) {
+  background: #dafbe1;
+}
+
 /* Narrow screens: the case table becomes one card per case. */
 @media (max-width: 40rem) {
   /* Let the main column shrink to the viewport instead of growing to its widest child. */
@@ -510,5 +678,9 @@ textarea:focus-visible,
 
   .facts {
     grid-template-columns: 1fr;
+  }
+
+  .document-layout {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

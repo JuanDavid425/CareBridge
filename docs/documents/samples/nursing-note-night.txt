@@ -1,0 +1,6 @@
+SYNTHETIC NURSING NOTE (DEMO)
+Ward: Cardiology step-down (DEMO)
+
+Night shift. Patient slept well, no breathlessness at rest.
+Observations stable. Weight 78.4 kg (invented value).
+Reminded about the morning weight diary; patient repeated the plan back.

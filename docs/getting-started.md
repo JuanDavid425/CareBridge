@@ -106,8 +106,12 @@ validates with nothing left to migrate, and uses a fresh random demo password ea
 The demo holds nothing worth keeping:
 
 ```bash
-docker compose down -v     # removes the database and Redis volumes
+docker compose down -v     # removes the database, Redis and document volumes
 docker compose up -d postgres redis
+rm -rf apps/api/var/documents   # uploaded notes, if the API ran outside Compose
 ```
 
-`flyway clean` is disabled on purpose; recreating the volume is the reset.
+`flyway clean` is disabled on purpose; recreating the volume is the reset. Reset the database and
+the document files together: rows without files fail their integrity check, and files without
+rows are never shown. Sample notes to upload again are in
+[documents/samples](documents/samples/).

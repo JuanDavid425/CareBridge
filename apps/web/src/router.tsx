@@ -5,6 +5,7 @@ import { Landing } from './pages/Landing';
 import { CaseCreatePage } from './pages/cases/CaseCreatePage';
 import { CaseDetailPage } from './pages/cases/CaseDetailPage';
 import { CaseListPage } from './pages/cases/CaseListPage';
+import { DocumentPage } from './pages/documents/DocumentPage';
 import { NotFound } from './pages/NotFound';
 import { RoleMatrixPage } from './pages/RoleMatrixPage';
 import { SectionPage } from './pages/SectionPage';
@@ -31,6 +32,7 @@ export const router = createBrowserRouter([
       { path: 'cases', element: <CaseListPage item={staff('/staff/cases')} /> },
       { path: 'cases/new', element: <CaseCreatePage /> },
       { path: 'cases/:caseId', element: <CaseDetailPage /> },
+      { path: 'cases/:caseId/documents/:documentId', element: <DocumentPage /> },
       {
         path: 'review',
         element: <SectionPage item={staff('/staff/review')} emptyText="Nothing is waiting for review." />,

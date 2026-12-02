@@ -23,6 +23,8 @@ jobs:
         with:
           node-version: 22
       - run: pnpm install --no-frozen-lockfile
+      # Dependency scan of what ships to browsers; fails on high or critical advisories.
+      - run: pnpm audit --prod --audit-level high
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
@@ -69,7 +71,7 @@ jobs:
       - run: python scripts/check_secrets.py .
 
   e2e:
-    name: Migrations on PostgreSQL + negative-permission E2E
+    name: Migrations on PostgreSQL + end-to-end tests
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -131,7 +133,7 @@ jobs:
           grep -q "Seeded demo identity data" api.log
       - run: pnpm install --no-frozen-lockfile
       - run: pnpm --filter @carebridge/web exec playwright install --with-deps chromium
-      - name: Negative-permission E2E
+      - name: End-to-end tests (permissions, cases, documents)
         run: pnpm --filter @carebridge/web e2e
         env:
           CI: "true"

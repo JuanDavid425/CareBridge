@@ -9,6 +9,7 @@ import { describeEvent, formatDate, returnToPlanningLabel, statusLabel, transiti
 import type { CaseEventView, CaseStatus, CaseView } from '../../cases/types';
 import { useApiFailure, type Failure } from '../../cases/useApiFailure';
 import { AccessDenied } from '../AccessDenied';
+import { CaseDocuments } from '../documents/CaseDocuments';
 
 type Load =
   | { status: 'loading' }
@@ -277,6 +278,12 @@ export function CaseDetailPage() {
           </div>
         </form>
       )}
+
+      <CaseDocuments
+        caseId={data.id}
+        canUpload={me.permissions.includes('document.upload')}
+        closed={data.status === 'closed'}
+      />
 
       <section aria-labelledby="history-title">
         <h2 id="history-title">History</h2>
