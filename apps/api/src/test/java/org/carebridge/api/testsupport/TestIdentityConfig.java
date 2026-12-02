@@ -35,4 +35,9 @@ public class TestIdentityConfig {
     InMemoryCaseStore caseStore(InMemoryIdentityStore identities, Clock clock) {
         return new InMemoryCaseStore(identities, clock);
     }
+
+    @Bean
+    InMemoryDocumentStore documentStore(InMemoryIdentityStore identities, Clock clock) {
+        return new InMemoryDocumentStore(identities, clock);
+    }
 }

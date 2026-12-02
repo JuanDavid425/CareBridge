@@ -22,10 +22,12 @@ migration disagree.
 | coordinator | case.create | unit |
 | coordinator | case.update | unit |
 | coordinator | document.upload | unit |
+| coordinator | document.read | unit |
 | coordinator | task.edit | unit |
 | coordinator | task.assign | unit |
 | coordinator | audit.read | unit |
 | reviewer | case.read | unit |
+| reviewer | document.read | unit |
 | reviewer | proposal.review | unit |
 | reviewer | plan.publish | unit |
 | reviewer | audit.read | unit |

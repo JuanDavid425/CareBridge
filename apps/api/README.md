@@ -101,6 +101,36 @@ caller's scope get the shared 403.
 With the demo seed, the twelve seeded cases (`DEMO-CASE-001…012`) are reset to the seed on every
 start, with dates recomputed from their day offsets; cases created in the app are left alone.
 
+## Source documents
+
+Synthetic notes attached to a case, kept as immutable versions (`V5__source_documents.sql`).
+The database stores metadata and two SHA-256 hashes per version: `contentSha256` of the uploaded
+bytes and `textSha256` of the normalized text. The bytes go to content-addressed storage
+(`DocumentStorage`): a directory by default (`CAREBRIDGE_DOCUMENT_DIR`, `var/documents`, files
+`0600`), or memory in tests.
+
+| Endpoint | Who | What |
+|---|---|---|
+| `GET /api/v1/cases/{id}/documents` | `document.read` on the case | Documents, oldest first, with their current version |
+| `POST /api/v1/cases/{id}/documents` | `document.upload` on an open case | Multipart `file`, `kind` (`discharge_summary`, `nursing_note`, `medication_list`, `therapy_note`, `other`), `title`. 201 with `ETag: "v1"` |
+| `GET /api/v1/cases/{id}/documents/{docId}` | `document.read` | The document and all versions, newest first |
+| `POST /api/v1/cases/{id}/documents/{docId}/versions` | `document.upload` | Multipart `file`; needs `If-Match` with the current version (428 / 412 as for cases) |
+| `GET /api/v1/cases/{id}/documents/{docId}/versions/{n}/preview` | `document.read` | Text and line offsets; `Cache-Control: no-store` |
+
+Accepted files: `.txt` or `.md`, strict UTF-8, at most 256 KiB, 5,000 lines and 4,000 characters
+per line, no control characters other than tab and line breaks, and `SYNTHETIC` or `(DEMO)` in
+one of the first five non-blank lines. Refusals use stable codes: 413 `file_too_large`, 415
+`unsupported_type`, 422 `empty_file`, `invalid_file_name`, `not_utf8`, `binary_content`,
+`too_many_lines`, `line_too_long`, `missing_synthetic_marker`, and 409 `unchanged_content` when a
+new version has the same text as the current one. Closed cases take no new documents (409
+`case_closed`) but stay readable.
+
+The preview text has its BOM removed, line endings converted to LF and Unicode in NFC.
+`lines[].start`/`end` count **Unicode code points** (`offsetUnit: "code_point"`), end exclusive,
+without the newline. Every preview reads the stored bytes again and checks both hashes; a
+mismatch or a missing object is 500 `integrity_check_failed`. Logs name document ids, sizes and
+hashes only, never file names or text.
+
 ## Errors and request ids
 
 Errors use one envelope: `{"error": {"code", "message", "requestId", "fields"?}}`, with stable

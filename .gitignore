@@ -21,6 +21,7 @@ build/
 # Never commit real or exported patient documents
 uploads/
 exports/
+var/documents/
 
 # Python
 __pycache__/

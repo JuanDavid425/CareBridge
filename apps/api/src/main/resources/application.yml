@@ -15,6 +15,12 @@ spring:
     # Forward-only migrations: see apps/api/README.md#migrations
     clean-disabled: true
     validate-migration-naming: true
+  servlet:
+    multipart:
+      # Hard ceiling for the request; DocumentService refuses notes above 256 KiB with its own 413.
+      max-file-size: 1MB
+      max-request-size: 1100KB
+      file-size-threshold: 0
   data:
     redis:
       host: ${CAREBRIDGE_REDIS_HOST:localhost}
@@ -60,6 +66,11 @@ carebridge:
   ai-provider: ${AI_PROVIDER:mock}
   identity:
     store: jdbc
+  documents:
+    # Metadata store (jdbc) and content-addressed storage for note bytes (filesystem or memory).
+    store: jdbc
+    storage: ${CAREBRIDGE_DOCUMENT_STORAGE:filesystem}
+    storage-dir: ${CAREBRIDGE_DOCUMENT_DIR:var/documents}
   demo:
     # Loads care units, demo accounts and memberships from the synthetic seed on startup.
     enabled: ${CAREBRIDGE_DEMO_SEED:false}
