@@ -182,13 +182,15 @@ public class CaseService {
         int expected = CaseETags.require(ifMatch);
         CaseStatus target = CaseStatus.parse(targetCode)
                 .orElseThrow(() -> new CaseValidationException(Map.of("status", "Choose a case status.")));
+        // A stale screen is judged on what it saw: someone who missed a move gets the reload
+        // prompt (412), not "cannot move" for a status they never knew the case had left.
+        if (expected != current.version()) {
+            throw new StaleCaseVersionException(current.version());
+        }
         String permission = current.status().permissionTo(target)
                 .orElseThrow(() -> new CaseConflictException(CaseConflictException.INVALID_TRANSITION,
                         "A case in " + current.status().code() + " cannot move to " + target.code() + "."));
         authorization.require(user, current.ref(), permission);
-        if (expected != current.version()) {
-            throw new StaleCaseVersionException(current.version());
-        }
         return store.changeStatus(caseId, expected, current.status(), target, user.id());
     }
 

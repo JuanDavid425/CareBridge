@@ -3,6 +3,7 @@ package org.carebridge.api.cases;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Arrays;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,21 @@ class CaseStatusTest {
     })
     void everythingElseIsRejected(CaseStatus from, CaseStatus to) {
         assertThat(from.permissionTo(to)).isEmpty();
+    }
+
+    /** The two tables above together cover all 25 pairs, so a new move cannot slip in untested. */
+    @Test
+    void exactlyFiveMovesExistAndClosedIsTerminal() {
+        long legal = Arrays.stream(CaseStatus.values())
+                .flatMap(from -> Arrays.stream(CaseStatus.values()).filter(to -> from.permissionTo(to).isPresent()))
+                .count();
+        assertThat(legal).isEqualTo(5);
+        for (CaseStatus from : CaseStatus.values()) {
+            assertThat(from.permissionTo(from)).as("%s -> itself", from).isEmpty();
+            assertThat(CaseStatus.CLOSED.permissionTo(from)).as("closed -> %s", from).isEmpty();
+            assertThat(from.permissionTo(CaseStatus.OPEN)).as("%s -> open", from).isEmpty();
+            assertThat(from.next()).allSatisfy(to -> assertThat(from.permissionTo(to)).isPresent());
+        }
     }
 
     @Test

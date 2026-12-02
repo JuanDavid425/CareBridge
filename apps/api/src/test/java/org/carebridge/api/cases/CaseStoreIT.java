@@ -240,6 +240,109 @@ class CaseStoreIT {
         assertThat(store.events(c.id())).hasSize(2);
     }
 
+    /** Runs every writer at once from the same starting line; returns how many succeeded. */
+    private static long race(List<Callable<?>> writers) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(writers.size());
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        try {
+            List<Future<Boolean>> results = new java.util.ArrayList<>();
+            for (Callable<?> writer : writers) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    try {
+                        writer.call();
+                        return true;
+                    } catch (StaleCaseVersionException e) {
+                        return false;
+                    }
+                }));
+            }
+            start.countDown();
+            long wins = 0;
+            for (Future<Boolean> result : results) {
+                wins += result.get() ? 1 : 0;
+            }
+            return wins;
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    /** One event per version, numbered without gaps, and the row carries the last one. */
+    private static void assertTrailMatchesRow(UUID id) {
+        List<CaseEvent> events = store.events(id);
+        assertThat(events).extracting(CaseEvent::version)
+                .containsExactlyElementsOf(java.util.stream.IntStream.rangeClosed(1, events.size()).boxed().toList());
+        assertThat(store.findById(id).orElseThrow().version()).isEqualTo(events.size());
+    }
+
+    @Test
+    void editsAndStatusChangesFromTheSameVersionRaceToOneWinner() throws Exception {
+        UUID maya = user("maya.coordinator");
+        DischargeCase c = store.create(new NewCase(unit("DEMO-UNIT-01"), "Clara Nyberg (DEMO)", "60-69", TODAY,
+                TODAY.plusDays(7), "", List.of(new CaseMember(maya, "Maya", Role.COORDINATOR))), maya);
+        List<Callable<?>> writers = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            String summary = "Edit " + i;
+            writers.add(() -> store.update(c.id(), 1, new CaseChanges(TODAY, TODAY.plusDays(7), summary),
+                    List.of("summary"), maya));
+            writers.add(() -> store.changeStatus(c.id(), 1, CaseStatus.OPEN, CaseStatus.PLANNING, maya));
+        }
+
+        assertThat(race(writers)).isEqualTo(1);
+        DischargeCase after = store.findById(c.id()).orElseThrow();
+        assertThat(after.version()).isEqualTo(2);
+        CaseEvent last = store.events(c.id()).getLast();
+        // Whichever write won, the row and its event tell the same story.
+        if (last.type().equals(CaseEvent.STATUS_CHANGED)) {
+            assertThat(after.status()).isEqualTo(CaseStatus.PLANNING);
+            assertThat(after.summary()).isEmpty();
+        } else {
+            assertThat(last.type()).isEqualTo(CaseEvent.UPDATED);
+            assertThat(after.status()).isEqualTo(CaseStatus.OPEN);
+            assertThat(after.summary()).startsWith("Edit ");
+        }
+        assertTrailMatchesRow(c.id());
+    }
+
+    @Test
+    void twoReviewDecisionsCannotBothLand() throws Exception {
+        UUID maya = user("maya.coordinator");
+        UUID okafor = user("okafor.reviewer");
+        DischargeCase c = store.create(new NewCase(unit("DEMO-UNIT-01"), "Dario Lund (DEMO)", "70-79", TODAY,
+                TODAY.plusDays(7), "", List.of(new CaseMember(maya, "Maya", Role.COORDINATOR),
+                        new CaseMember(okafor, "Okafor", Role.REVIEWER))), maya);
+        store.changeStatus(c.id(), 1, CaseStatus.OPEN, CaseStatus.PLANNING, maya);
+        store.changeStatus(c.id(), 2, CaseStatus.PLANNING, CaseStatus.REVIEW, maya);
+
+        List<Callable<?>> writers = new java.util.ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            writers.add(() -> store.changeStatus(c.id(), 3, CaseStatus.REVIEW, CaseStatus.ACTIVE, okafor));
+            writers.add(() -> store.changeStatus(c.id(), 3, CaseStatus.REVIEW, CaseStatus.PLANNING, okafor));
+        }
+
+        assertThat(race(writers)).isEqualTo(1);
+        DischargeCase after = store.findById(c.id()).orElseThrow();
+        assertThat(after.version()).isEqualTo(4);
+        assertThat(store.events(c.id()).getLast().toStatus()).isEqualTo(after.status());
+        assertThat(store.events(c.id()).getLast().actorId()).isEqualTo(okafor);
+        assertTrailMatchesRow(c.id());
+    }
+
+    @Test
+    void aStatusChangeFromTheWrongStatusIsRefusedEvenWithTheRightVersion() {
+        UUID maya = user("maya.coordinator");
+        DischargeCase c = store.create(new NewCase(unit("DEMO-UNIT-01"), "Elin Moss (DEMO)", "30-39", TODAY,
+                TODAY.plusDays(7), "", List.of(new CaseMember(maya, "Maya", Role.COORDINATOR))), maya);
+        // The WHERE clause checks the status too, so a caller that skipped the service cannot jump.
+        assertThatThrownBy(() -> store.changeStatus(c.id(), 1, CaseStatus.ACTIVE, CaseStatus.CLOSED, maya))
+                .isInstanceOf(StaleCaseVersionException.class);
+        assertThat(store.findById(c.id()).orElseThrow().status()).isEqualTo(CaseStatus.OPEN);
+        assertThat(jdbc.sql("SELECT closed_at FROM discharge_cases WHERE id = :id").param("id", c.id())
+                .query().singleColumn()).containsExactly((Object) null);
+        assertTrailMatchesRow(c.id());
+    }
+
     @Test
     void schemaRejectsInconsistentRows() {
         UUID caseId = caseId("DEMO-CASE-004");

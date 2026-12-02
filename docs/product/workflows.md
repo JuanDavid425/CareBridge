@@ -37,7 +37,8 @@ stateDiagram-v2
   closed --> [*]
 ```
 
-Shortcuts such as `open → active` are rejected by the API.
+Shortcuts such as `open → active` are rejected by the API. Permissions per move, error codes and
+concurrent edits: [../cases/lifecycle.md](../cases/lifecycle.md).
 
 ## Proposal lifecycle
 

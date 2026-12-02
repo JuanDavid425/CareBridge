@@ -6,6 +6,7 @@
 | [product/personas.md](product/personas.md) | The four roles and the permission summary |
 | [product/scope.md](product/scope.md) | What CareBridge does, never does, and does not claim |
 | [product/workflows.md](product/workflows.md) | End-to-end flow and case, proposal and task lifecycles |
+| [cases/lifecycle.md](cases/lifecycle.md) | Case states, permissions per move, concurrent edits and a sample synthetic story |
 | [security/synthetic-data-policy.md](security/synthetic-data-policy.md) | Rules for synthetic-only data |
 | [security/no-real-phi.md](security/no-real-phi.md) | No-real-PHI notice |
 | [security/threat-model.md](security/threat-model.md) | Threat model for sign-in, roles and case access; demo-account audit |
