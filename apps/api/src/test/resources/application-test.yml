@@ -23,5 +23,12 @@ carebridge:
   identity:
     # In-memory accounts from testsupport.TestIdentityConfig; JdbcIdentityStore is covered by IdentityStoreIT.
     store: memory
+  cases:
+    # testsupport.InMemoryCaseStore; JdbcCaseStore is covered by CaseStoreIT.
+    store: memory
+  documents:
+    # testsupport.InMemoryDocumentStore + InMemoryDocumentStorage; JdbcDocumentStore is covered by DocumentStoreIT.
+    store: memory
+    storage: memory
   demo:
     enabled: false

@@ -68,23 +68,29 @@ function parse(text: string): unknown {
   }
 }
 
-export async function apiFetch<T>(
-  path: string,
-  { method = 'GET', body }: { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown } = {},
-): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+export interface ApiFetchOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  /** JSON-encoded, except `FormData`, which is sent as multipart with the browser's boundary. */
+  body?: unknown;
+  /** Extra request headers, such as `If-Match` for versioned writes. */
+  headers?: Record<string, string>;
+}
+
+export async function apiFetch<T>(path: string, { method = 'GET', body, headers: extra = {} }: ApiFetchOptions = {}): Promise<T> {
+  const headers: Record<string, string> = { ...extra, Accept: 'application/json' };
   let response: Response;
   try {
     if (method !== 'GET') {
       const token = await csrfToken();
       if (token) headers[CSRF_HEADER] = token;
     }
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const multipart = typeof FormData !== 'undefined' && body instanceof FormData;
+    if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json';
     response = await fetch(path, {
       method,
       headers,
       credentials: 'same-origin',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : multipart ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiRequestError(0, 'network_error', 'Could not reach CareBridge. Check your connection and try again.');

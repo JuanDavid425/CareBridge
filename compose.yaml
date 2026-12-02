@@ -46,6 +46,7 @@ services:
       CAREBRIDGE_SECURE_COOKIES: ${CAREBRIDGE_SECURE_COOKIES:-false}
     volumes:
       - ./packages/synthetic-data/seed/demo-seed.json:/app/seed/demo-seed.json:ro
+      - document-data:/data/documents
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -56,4 +57,5 @@ services:
 
 volumes:
   postgres-data:
+  document-data:
   redis-data:
