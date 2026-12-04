@@ -220,6 +220,16 @@ textarea:focus-visible,
   content: '⚠ ';
 }
 
+/* An alert with a heading line and a list: keep the icon on the heading line. */
+.form-error > p:first-child {
+  display: inline;
+}
+
+.form-error ul {
+  margin: 0.4rem 0 0.6rem;
+  font-weight: normal;
+}
+
 .notice {
   padding: 0.6rem 0.8rem;
   border-left: 4px solid #0b5cad;
@@ -337,7 +347,9 @@ textarea:focus-visible,
 .filters select,
 .case-form input,
 .case-form select,
-.case-form textarea {
+.case-form textarea,
+.task-card select,
+.inline-form input {
   font: inherit;
   padding: 0.4rem 0.6rem;
   border: 1px solid #8c959f;
@@ -683,4 +695,94 @@ textarea:focus-visible,
   .document-layout {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ---- Care plans ------------------------------------------------------- */
+
+.publish-state {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border: 1px solid currentColor;
+}
+
+.publish-state--never_published {
+  color: #57606a;
+  background: #f6f8fa;
+}
+
+.publish-state--published {
+  color: #116329;
+  background: #dafbe1;
+}
+
+.publish-state--changed_since_publication {
+  color: #7d4e00;
+  background: #fff4d6;
+}
+
+.task-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.task-column {
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid #d8dee4;
+  border-radius: 6px;
+  background: #f6f8fa;
+}
+
+.task-column h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.task-card {
+  display: grid;
+  /* minmax(0, …): selects and buttons shrink to the card instead of widening it. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid #d8dee4;
+  border-radius: 6px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+
+.task-card h4,
+.task-card p {
+  margin: 0;
+}
+
+.task-instructions {
+  white-space: pre-line;
+  font-size: 0.9rem;
+}
+
+.due-state--overdue,
+.unassigned {
+  color: #a40e26;
+  font-weight: 600;
+}
+
+.due-state--today {
+  color: #7d4e00;
+  font-weight: 600;
+}
+
+.inline-form {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.task-card select,
+.inline-form input {
+  max-width: 100%;
 }

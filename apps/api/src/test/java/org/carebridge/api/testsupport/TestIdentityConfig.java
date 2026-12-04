@@ -40,4 +40,9 @@ public class TestIdentityConfig {
     InMemoryDocumentStore documentStore(InMemoryIdentityStore identities, Clock clock) {
         return new InMemoryDocumentStore(identities, clock);
     }
+
+    @Bean
+    InMemoryCarePlanStore carePlanStore(InMemoryIdentityStore identities, Clock clock) {
+        return new InMemoryCarePlanStore(identities, clock);
+    }
 }

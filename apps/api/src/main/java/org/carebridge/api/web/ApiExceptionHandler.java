@@ -4,6 +4,11 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import java.util.TreeMap;
 import org.carebridge.api.assignment.CaseAccessDeniedException;
+import org.carebridge.api.careplan.PlanNotPublishableException;
+import org.carebridge.api.careplan.PublicationNotFoundException;
+import org.carebridge.api.careplan.StalePlanRevisionException;
+import org.carebridge.api.careplan.StaleTaskVersionException;
+import org.carebridge.api.careplan.TaskNotFoundException;
 import org.carebridge.api.cases.CaseConflictException;
 import org.carebridge.api.cases.CaseETags;
 import org.carebridge.api.cases.CaseNotFoundException;
@@ -150,5 +155,43 @@ public class ApiExceptionHandler {
                 .body(ApiError.of("integrity_check_failed",
                         "This document version failed its integrity check and cannot be shown.",
                         RequestIdFilter.of(request)));
+    }
+
+    // ---- care plans --------------------------------------------------------------------------
+
+    @ExceptionHandler(TaskNotFoundException.class)
+    ResponseEntity<ApiError> taskNotFound(HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiError.of("not_found", "That task does not exist.", RequestIdFilter.of(request)));
+    }
+
+    @ExceptionHandler(StaleTaskVersionException.class)
+    ResponseEntity<ApiError> staleTask(StaleTaskVersionException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED)
+                .eTag(CaseETags.of(ex.currentVersion()))
+                .body(ApiError.of("stale_version", "This task changed since you opened it. Reload and try again.",
+                        RequestIdFilter.of(request)));
+    }
+
+    @ExceptionHandler(PublicationNotFoundException.class)
+    ResponseEntity<ApiError> publicationNotFound(HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiError.of("not_found", "That publication does not exist.", RequestIdFilter.of(request)));
+    }
+
+    /** 409, not 412: the reviewer approved a revision, not a resource version, and must look again. */
+    @ExceptionHandler(StalePlanRevisionException.class)
+    ResponseEntity<ApiError> stalePlan(StalePlanRevisionException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .eTag("\"r" + ex.currentRevision() + "\"")
+                .body(ApiError.of("stale_plan_revision",
+                        "The plan changed after you opened it. Review the current revision before publishing.",
+                        RequestIdFilter.of(request)));
+    }
+
+    @ExceptionHandler(PlanNotPublishableException.class)
+    ResponseEntity<ApiError> notPublishable(PlanNotPublishableException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError(new ApiError.Body(ex.code(),
+                ex.getMessage(), RequestIdFilter.of(request), new TreeMap<>(ex.fields()))));
     }
 }

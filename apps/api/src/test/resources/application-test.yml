@@ -30,5 +30,8 @@ carebridge:
     # testsupport.InMemoryDocumentStore + InMemoryDocumentStorage; JdbcDocumentStore is covered by DocumentStoreIT.
     store: memory
     storage: memory
+  careplans:
+    # testsupport.InMemoryCarePlanStore; JdbcCarePlanStore is covered by CarePlanStoreIT.
+    store: memory
   demo:
     enabled: false
