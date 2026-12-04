@@ -684,3 +684,86 @@ textarea:focus-visible,
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---- Care plans ------------------------------------------------------- */
+
+.publish-state {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border: 1px solid currentColor;
+}
+
+.publish-state--never_published {
+  color: #57606a;
+  background: #f6f8fa;
+}
+
+.publish-state--published {
+  color: #116329;
+  background: #dafbe1;
+}
+
+.publish-state--changed_since_publication {
+  color: #7d4e00;
+  background: #fff4d6;
+}
+
+.task-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.task-column {
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid #d8dee4;
+  border-radius: 6px;
+  background: #f6f8fa;
+}
+
+.task-column h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.task-card {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid #d8dee4;
+  border-radius: 6px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+
+.task-card h4,
+.task-card p {
+  margin: 0;
+}
+
+.task-instructions {
+  white-space: pre-line;
+  font-size: 0.9rem;
+}
+
+.due-state--overdue,
+.unassigned {
+  color: #a40e26;
+  font-weight: 600;
+}
+
+.due-state--today {
+  color: #7d4e00;
+  font-weight: 600;
+}
+
+.inline-form {
+  display: grid;
+  gap: 0.25rem;
+}

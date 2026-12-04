@@ -9,6 +9,7 @@ import { describeEvent, formatDate, returnToPlanningLabel, statusLabel, transiti
 import type { CaseEventView, CaseStatus, CaseView } from '../../cases/types';
 import { useApiFailure, type Failure } from '../../cases/useApiFailure';
 import { AccessDenied } from '../AccessDenied';
+import { CarePlanSection } from '../careplan/CarePlanSection';
 import { CaseDocuments } from '../documents/CaseDocuments';
 
 type Load =
@@ -278,6 +279,9 @@ export function CaseDetailPage() {
           </div>
         </form>
       )}
+
+      {/* Remounted when the case moves, since its status decides whether the plan can change. */}
+      <CarePlanSection key={data.version} caseId={data.id} dischargeDate={data.dischargeDate} />
 
       <CaseDocuments
         caseId={data.id}

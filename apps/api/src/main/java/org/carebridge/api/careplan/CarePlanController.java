@@ -74,9 +74,39 @@ public class CarePlanController {
             UUID caseId,
             @Schema(description = "Moves forward on every task change; 0 before the first task") int revision,
             @Schema(description = "Latest publication; null while never published") Integer publishedVersion,
+            @Schema(description = "Plan revision the latest publication approved") Integer publishedRevision,
+            @Schema(allowableValues = {"never_published", "published", "changed_since_publication"},
+                    description = "Whether patients see this revision") String publishStatus,
             boolean canEdit,
             boolean canAssign,
+            @Schema(description = "The caller is a reviewer who could publish this revision now") boolean canPublish,
             List<TaskView> tasks) {
+    }
+
+    public record PublishRequest(
+            @Schema(description = "The plan revision the reviewer looked at", example = "4") Integer planRevision) {
+    }
+
+    public record PublishedTaskView(UUID id, int version, String kind, String title, String instructions,
+            String audience, LocalDate dueDate, String status, AssigneeView assignee, String contentSha256) {
+
+        static PublishedTaskView of(PublishedTask t) {
+            return new PublishedTaskView(t.taskId(), t.taskVersion(), t.kind(), t.title(), t.instructions(),
+                    t.audience(), t.dueDate(), t.status(),
+                    t.assigneeId() == null ? null : new AssigneeView(t.assigneeId(), t.assigneeName()),
+                    t.contentSha256());
+        }
+    }
+
+    public record PublicationView(int version, int planRevision, AssigneeView reviewer, int taskCount,
+            String snapshotSha256, Instant approvedAt,
+            @Schema(description = "Left out of the list; present on a single publication") List<PublishedTaskView> tasks) {
+
+        static PublicationView of(PlanPublication p, boolean withTasks) {
+            return new PublicationView(p.version(), p.planRevision(),
+                    new AssigneeView(p.reviewerId(), p.reviewerName()), p.tasks().size(), p.snapshotSha256(),
+                    p.approvedAt(), withTasks ? p.tasks().stream().map(PublishedTaskView::of).toList() : null);
+        }
     }
 
     public record PlanEventView(long id, String type, UUID taskId, String actor, String fromStatus, String toStatus,
@@ -123,8 +153,35 @@ public class CarePlanController {
         DischargeCase found = plans.caseFor(user, caseId, CarePlanService.READ);
         boolean canEdit = plans.canEdit(user, found);
         boolean canAssign = plans.canAssign(user, found);
-        return new PlanView(caseId, plan.revision(), plan.publishedVersion(), canEdit, canAssign,
+        String publishStatus = plan.publishedVersion() == null ? "never_published"
+                : plan.publishedIsCurrent() ? "published" : "changed_since_publication";
+        return new PlanView(caseId, plan.revision(), plan.publishedVersion(), plan.publishedRevision(),
+                publishStatus, canEdit, canAssign, plans.canPublish(user, found, plan),
                 plan.tasks().stream().map(t -> view(t, canEdit, canAssign)).toList());
+    }
+
+    @PostMapping("/publish")
+    @Operation(summary = "Publish the plan revision the reviewer looked at (plan.publish, reviewers only)")
+    public ResponseEntity<PublicationView> publish(@PathVariable UUID caseId, @RequestBody PublishRequest request,
+            @AuthenticationPrincipal CareBridgeUser user) {
+        PlanPublication published = plans.publish(user, caseId, request.planRevision());
+        return ResponseEntity.created(URI.create("/api/v1/cases/" + caseId + "/plan/publications/"
+                        + published.version()))
+                .body(PublicationView.of(published, true));
+    }
+
+    @GetMapping("/publications")
+    @Operation(summary = "Publications of the plan, newest first (without their tasks)")
+    public List<PublicationView> publications(@PathVariable UUID caseId,
+            @AuthenticationPrincipal CareBridgeUser user) {
+        return plans.publications(user, caseId).stream().map(p -> PublicationView.of(p, false)).toList();
+    }
+
+    @GetMapping("/publications/{version}")
+    @Operation(summary = "One publication with the tasks exactly as approved")
+    public PublicationView publication(@PathVariable UUID caseId, @PathVariable int version,
+            @AuthenticationPrincipal CareBridgeUser user) {
+        return PublicationView.of(plans.publication(user, caseId, version), true);
     }
 
     @PostMapping("/tasks")

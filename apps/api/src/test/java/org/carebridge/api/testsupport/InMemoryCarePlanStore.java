@@ -9,10 +9,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import org.carebridge.api.careplan.CarePlan;
 import org.carebridge.api.careplan.CarePlanEvent;
 import org.carebridge.api.careplan.CarePlanStore;
 import org.carebridge.api.careplan.CarePlanTask;
+import org.carebridge.api.careplan.PlanPublication;
+import org.carebridge.api.careplan.PublishedTask;
 import org.carebridge.api.careplan.StaleTaskVersionException;
 import org.carebridge.api.careplan.TaskChange;
 import org.carebridge.api.careplan.TaskContent;
@@ -28,6 +31,7 @@ public class InMemoryCarePlanStore implements CarePlanStore {
     private final Map<UUID, CarePlan> plans = new LinkedHashMap<>();
     private final Map<UUID, CarePlanTask> tasks = new LinkedHashMap<>();
     private final List<CarePlanEvent> events = new ArrayList<>();
+    private final List<PlanPublication> publications = new ArrayList<>();
 
     public InMemoryCarePlanStore(InMemoryIdentityStore identities, Clock clock) {
         this.identities = identities;
@@ -38,6 +42,7 @@ public class InMemoryCarePlanStore implements CarePlanStore {
         plans.clear();
         tasks.clear();
         events.clear();
+        publications.clear();
     }
 
     @Override
@@ -51,7 +56,8 @@ public class InMemoryCarePlanStore implements CarePlanStore {
                 .sorted(Comparator.comparing((CarePlanTask t) -> t.content().dueDate())
                         .thenComparing(CarePlanTask::createdAt))
                 .toList();
-        return new CarePlan(plan.id(), caseId, plan.revision(), plan.publishedVersion(), ofPlan);
+        return new CarePlan(plan.id(), caseId, plan.revision(), plan.publishedVersion(), plan.publishedRevision(),
+                ofPlan);
     }
 
     @Override
@@ -61,7 +67,7 @@ public class InMemoryCarePlanStore implements CarePlanStore {
 
     @Override
     public synchronized CarePlanTask createTask(UUID caseId, UUID careUnitId, TaskContent content, UUID actorId) {
-        plans.computeIfAbsent(caseId, id -> new CarePlan(UUID.randomUUID(), id, 0, null, List.of()));
+        plans.computeIfAbsent(caseId, id -> new CarePlan(UUID.randomUUID(), id, 0, null, null, List.of()));
         CarePlan plan = advance(caseId);
         Instant now = clock.instant();
         CarePlanTask task = new CarePlanTask(UUID.randomUUID(), plan.id(), caseId, CarePlanTask.MANUAL, content,
@@ -96,6 +102,36 @@ public class InMemoryCarePlanStore implements CarePlanStore {
     }
 
     @Override
+    public synchronized PlanPublication publish(UUID caseId, UUID reviewerId,
+            Function<CarePlan, List<PublishedTask>> prepare) {
+        CarePlan current = plan(caseId);
+        List<PublishedTask> snapshot = prepare.apply(current);
+        int version = current.publishedVersion() == null ? 1 : current.publishedVersion() + 1;
+        PlanPublication publication = new PlanPublication(current.id(), version, current.revision(), reviewerId,
+                nameOf(reviewerId), snapshot, PlanPublication.snapshotSha256(snapshot), clock.instant());
+        publications.add(publication);
+        CarePlan stored = plans.get(caseId);
+        plans.put(caseId, new CarePlan(stored.id(), caseId, stored.revision(), version, stored.revision(), List.of()));
+        event(plans.get(caseId), null, reviewerId, CarePlanEvent.PLAN_PUBLISHED, null, null, List.of(), null, null,
+                publication.snapshotSha256());
+        return publication;
+    }
+
+    @Override
+    public synchronized List<PlanPublication> publications(UUID caseId) {
+        CarePlan plan = plans.get(caseId);
+        return plan == null ? List.of() : publications.stream()
+                .filter(p -> p.planId().equals(plan.id()))
+                .sorted(Comparator.comparingInt(PlanPublication::version).reversed())
+                .toList();
+    }
+
+    @Override
+    public synchronized Optional<PlanPublication> publication(UUID caseId, int version) {
+        return publications(caseId).stream().filter(p -> p.version() == version).findFirst();
+    }
+
+    @Override
     public synchronized List<CarePlanEvent> events(UUID caseId) {
         CarePlan plan = plans.get(caseId);
         return plan == null ? List.of() : events.stream().filter(e -> e.planId().equals(plan.id())).toList();
@@ -103,7 +139,8 @@ public class InMemoryCarePlanStore implements CarePlanStore {
 
     private CarePlan advance(UUID caseId) {
         CarePlan plan = plans.get(caseId);
-        CarePlan next = new CarePlan(plan.id(), caseId, plan.revision() + 1, plan.publishedVersion(), List.of());
+        CarePlan next = new CarePlan(plan.id(), caseId, plan.revision() + 1, plan.publishedVersion(),
+                plan.publishedRevision(), List.of());
         plans.put(caseId, next);
         return next;
     }
@@ -113,7 +150,7 @@ public class InMemoryCarePlanStore implements CarePlanStore {
     }
 
     private void event(CarePlan plan, UUID taskId, UUID actorId, String type, TaskStatus from, TaskStatus to,
-            List<String> fields, int taskVersion, String before, String after) {
+            List<String> fields, Integer taskVersion, String before, String after) {
         events.add(new CarePlanEvent(events.size() + 1L, plan.id(), taskId, actorId, nameOf(actorId), type, from, to,
                 fields, taskVersion, plan.revision(), before, after, clock.instant()));
     }

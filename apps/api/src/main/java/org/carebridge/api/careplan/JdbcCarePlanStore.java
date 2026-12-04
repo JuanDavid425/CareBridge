@@ -1,5 +1,8 @@
 package org.carebridge.api.careplan;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.Array;
 import java.sql.Date;
 import java.sql.ResultSet;
@@ -9,6 +12,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -32,10 +36,15 @@ public class JdbcCarePlanStore implements CarePlanStore {
               LEFT JOIN users au ON au.id = t.assignee_id
             """;
 
-    private final JdbcClient jdbc;
+    private static final TypeReference<List<PublishedTask>> SNAPSHOT = new TypeReference<>() {
+    };
 
-    public JdbcCarePlanStore(JdbcClient jdbc) {
+    private final JdbcClient jdbc;
+    private final ObjectMapper json;
+
+    public JdbcCarePlanStore(JdbcClient jdbc, ObjectMapper json) {
         this.jdbc = jdbc;
+        this.json = json;
     }
 
     private record PlanRow(UUID id, int revision, Integer publishedVersion) {
@@ -44,7 +53,13 @@ public class JdbcCarePlanStore implements CarePlanStore {
     @Override
     @Transactional(readOnly = true)
     public CarePlan plan(UUID caseId) {
-        Optional<PlanRow> row = jdbc.sql("SELECT id, revision, published_version FROM care_plans WHERE case_id = :case")
+        return load(caseId, false);
+    }
+
+    /** The plan with its tasks; {@code lock} takes the plan row lock first (publication). */
+    private CarePlan load(UUID caseId, boolean lock) {
+        Optional<PlanRow> row = jdbc.sql("SELECT id, revision, published_version FROM care_plans WHERE case_id = :case"
+                        + (lock ? " FOR UPDATE" : ""))
                 .param("case", caseId)
                 .query((rs, n) -> new PlanRow(rs.getObject("id", UUID.class), rs.getInt("revision"),
                         rs.getObject("published_version", Integer.class)))
@@ -52,11 +67,18 @@ public class JdbcCarePlanStore implements CarePlanStore {
         if (row.isEmpty()) {
             return CarePlan.empty(caseId);
         }
+        Integer publishedRevision = row.get().publishedVersion() == null ? null
+                : jdbc.sql("SELECT plan_revision FROM care_plan_approvals WHERE plan_id = :plan AND version = :version")
+                        .param("plan", row.get().id())
+                        .param("version", row.get().publishedVersion())
+                        .query(Integer.class)
+                        .single();
         List<CarePlanTask> tasks = jdbc.sql(TASK_SELECT + " WHERE t.plan_id = :plan ORDER BY t.due_date, t.created_at, t.id")
                 .param("plan", row.get().id())
                 .query(JdbcCarePlanStore::task)
                 .list();
-        return new CarePlan(row.get().id(), caseId, row.get().revision(), row.get().publishedVersion(), tasks);
+        return new CarePlan(row.get().id(), caseId, row.get().revision(), row.get().publishedVersion(),
+                publishedRevision, tasks);
     }
 
     @Override
@@ -159,6 +181,89 @@ public class JdbcCarePlanStore implements CarePlanStore {
     }
 
     @Override
+    @Transactional
+    public PlanPublication publish(UUID caseId, UUID reviewerId, Function<CarePlan, List<PublishedTask>> prepare) {
+        CarePlan plan = load(caseId, true);
+        List<PublishedTask> snapshot = prepare.apply(plan);
+        if (plan.id() == null) {
+            throw new IllegalStateException("prepare must refuse a plan that was never stored");
+        }
+        int version = plan.publishedVersion() == null ? 1 : plan.publishedVersion() + 1;
+        String sha = PlanPublication.snapshotSha256(snapshot);
+        String body;
+        try {
+            body = json.writeValueAsString(snapshot);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("snapshot could not be serialized", e);
+        }
+        jdbc.sql("""
+                INSERT INTO care_plan_approvals
+                    (plan_id, version, plan_revision, reviewer_id, snapshot, snapshot_sha256, task_count)
+                VALUES (:plan, :version, :revision, :reviewer, CAST(:snapshot AS jsonb), :sha, :count)
+                """)
+                .param("plan", plan.id())
+                .param("version", version)
+                .param("revision", plan.revision())
+                .param("reviewer", reviewerId)
+                .param("snapshot", body)
+                .param("sha", sha)
+                .param("count", snapshot.size())
+                .update();
+        jdbc.sql("UPDATE care_plans SET published_version = :version, updated_at = now() WHERE id = :plan")
+                .param("version", version)
+                .param("plan", plan.id())
+                .update();
+        appendEvent(new PlanRow(plan.id(), plan.revision(), version), null, reviewerId,
+                CarePlanEvent.PLAN_PUBLISHED, null, null, List.of(), null, null, sha);
+        return publication(caseId, version).orElseThrow();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PlanPublication> publications(UUID caseId) {
+        return jdbc.sql(PUBLICATION_SELECT + " WHERE p.case_id = :case ORDER BY a.version DESC")
+                .param("case", caseId)
+                .query(this::publication)
+                .list();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<PlanPublication> publication(UUID caseId, int version) {
+        return jdbc.sql(PUBLICATION_SELECT + " WHERE p.case_id = :case AND a.version = :version")
+                .param("case", caseId)
+                .param("version", version)
+                .query(this::publication)
+                .optional();
+    }
+
+    private static final String PUBLICATION_SELECT = """
+            SELECT a.plan_id, a.version, a.plan_revision, a.reviewer_id, u.display_name AS reviewer_name,
+                   a.snapshot::text AS snapshot, a.snapshot_sha256, a.approved_at
+              FROM care_plan_approvals a
+              JOIN care_plans p ON p.id = a.plan_id
+              JOIN users u ON u.id = a.reviewer_id
+            """;
+
+    private PlanPublication publication(ResultSet rs, int rowNum) throws SQLException {
+        List<PublishedTask> tasks;
+        try {
+            tasks = json.readValue(rs.getString("snapshot"), SNAPSHOT);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("stored snapshot could not be read", e);
+        }
+        return new PlanPublication(
+                rs.getObject("plan_id", UUID.class),
+                rs.getInt("version"),
+                rs.getInt("plan_revision"),
+                rs.getObject("reviewer_id", UUID.class),
+                rs.getString("reviewer_name"),
+                tasks,
+                rs.getString("snapshot_sha256"),
+                instant(rs.getTimestamp("approved_at")));
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<CarePlanEvent> events(UUID caseId) {
         return jdbc.sql("""
@@ -205,7 +310,7 @@ public class JdbcCarePlanStore implements CarePlanStore {
     }
 
     private void appendEvent(PlanRow plan, UUID taskId, UUID actorId, String type, TaskStatus from, TaskStatus to,
-            List<String> changedFields, int taskVersion, String before, String after) {
+            List<String> changedFields, Integer taskVersion, String before, String after) {
         jdbc.sql("""
                 INSERT INTO care_plan_events
                     (plan_id, task_id, actor_id, type, from_status, to_status, changed_fields, task_version,

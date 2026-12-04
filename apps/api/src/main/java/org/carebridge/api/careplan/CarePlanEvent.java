@@ -30,6 +30,8 @@ public record CarePlanEvent(
     public static final String TASK_UPDATED = "task_updated";
     public static final String TASK_ASSIGNED = "task_assigned";
     public static final String TASK_STATUS_CHANGED = "task_status_changed";
+    /** No task; {@code afterSha256} holds the publication's snapshot digest. */
+    public static final String PLAN_PUBLISHED = "plan_published";
 
     public CarePlanEvent {
         changedFields = List.copyOf(changedFields);

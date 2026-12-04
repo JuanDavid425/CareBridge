@@ -60,6 +60,8 @@ What is deliberately missing:
 | `GET /api/v1/cases/{id}/plan`, `GET …/plan/tasks/{taskId}`, `GET …/plan/events` | `case.read` on that case; `audit.read` for the trail. Patients and caregivers never see a draft plan | 403 `forbidden` (404 `not_found` for unknown case or task ids) |
 | `POST …/plan/tasks`, `PATCH …/plan/tasks/{taskId}`, `POST …/status` | `task.edit` on that case (plus `task.assign` when creating with an assignee); refused while the case is in review (409 `plan_in_review`) or closed (409 `case_closed`) | 403 `forbidden` |
 | `PUT …/plan/tasks/{taskId}/assignee`, `GET …/plan/assignees` | `task.assign` on that case; the assignee must be an active coordinator or reviewer of the case's unit | 403 `forbidden` (422 for other assignees) |
+| `POST …/plan/publish` | `plan.publish` on that case and the reviewer role (the approvals table repeats it with a foreign key to `users (id, role)`); case in review or active, body names the reviewed `planRevision` (409 `stale_plan_revision`, `already_published`, `plan_empty`, `plan_incomplete` with one field per task, `plan_not_in_review`) | 403 `forbidden` |
+| `GET …/plan/publications`, `GET …/plan/publications/{version}` | `case.read` on that case; the snapshot holds the tasks exactly as approved | 403 `forbidden` (404 `not_found` for unknown versions) |
 | `POST /api/v1/cases`, `GET /api/v1/care-units/{id}/reviewers` | `case.create` with an active membership in that unit | 403 `forbidden` |
 | State-changing request without a matching `X-XSRF-TOKEN` header | CSRF | 403 `csrf_token_invalid` |
 

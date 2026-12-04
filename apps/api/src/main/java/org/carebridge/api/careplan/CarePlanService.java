@@ -2,11 +2,14 @@ package org.carebridge.api.careplan;
 
 import java.time.LocalDate;
 import java.util.Comparator;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Stream;
+import org.carebridge.api.assignment.CaseAccessDenial;
+import org.carebridge.api.assignment.CaseAccessDeniedException;
 import org.carebridge.api.assignment.CaseAuthorizationService;
 import org.carebridge.api.cases.CaseConflictException;
 import org.carebridge.api.cases.CaseETags;
@@ -36,9 +39,12 @@ public class CarePlanService {
     public static final String EDIT = "task.edit";
     public static final String ASSIGN = "task.assign";
     public static final String HISTORY = CaseService.HISTORY;
+    public static final String PUBLISH = CaseStatus.PUBLISH;
 
     public static final String TASK_CLOSED = "task_closed";
     public static final String PLAN_IN_REVIEW = "plan_in_review";
+    public static final String PLAN_NOT_IN_REVIEW = "plan_not_in_review";
+    public static final String ALREADY_PUBLISHED = "already_published";
 
     static final int MAX_TITLE = 120;
     static final int MAX_INSTRUCTIONS = 1000;
@@ -208,6 +214,108 @@ public class CarePlanService {
         return plans.updateTask(found.id(), taskId, expected,
                 new TaskChange(next, CarePlanEvent.TASK_STATUS_CHANGED, next.changedFrom(current.content())),
                 user.id());
+    }
+
+    // ---- publication ---------------------------------------------------------------------------
+
+    /**
+     * Publishes the plan at {@code expectedRevision}, the revision the reviewer looked at.
+     *
+     * <p>Only reviewers on the case's care team ({@code plan.publish}) publish; the approvals table
+     * repeats the rule with a foreign key to the reviewer role. The case has to be in review (or
+     * active, for a re-publication after changes), and the rules are applied to the plan under its
+     * row lock, so a task edit racing the publication either lands before it (and the publication
+     * is refused as stale) or waits until it is stored.
+     *
+     * <ul>
+     *   <li>409 {@code plan_empty}: no task left that is not cancelled</li>
+     *   <li>409 {@code stale_plan_revision}: the plan moved on since the reviewer loaded it</li>
+     *   <li>409 {@code already_published}: this revision is the latest publication already</li>
+     *   <li>409 {@code plan_incomplete}: an open task has no assignee, or a due date outside the
+     *       discharge window (one field per task)</li>
+     * </ul>
+     *
+     * Cancelled tasks are left out of the snapshot; open and done tasks are published as they are.
+     */
+    public PlanPublication publish(CareBridgeUser user, UUID caseId, Integer expectedRevision) {
+        DischargeCase found = caseFor(user, caseId, PUBLISH);
+        if (user.role() != Role.REVIEWER) {
+            throw new CaseAccessDeniedException(CaseAccessDenial.NO_PERMISSION, PUBLISH, found.id());
+        }
+        if (expectedRevision == null || expectedRevision < 1) {
+            throw new CaseValidationException(Map.of("planRevision",
+                    "Send the plan revision you reviewed."));
+        }
+        requirePublishable(found);
+        return plans.publish(found.id(), user.id(), plan -> snapshot(found, plan, expectedRevision));
+    }
+
+    public List<PlanPublication> publications(CareBridgeUser user, UUID caseId) {
+        DischargeCase found = caseFor(user, caseId, READ);
+        return plans.publications(found.id());
+    }
+
+    public PlanPublication publication(CareBridgeUser user, UUID caseId, int version) {
+        DischargeCase found = caseFor(user, caseId, READ);
+        return plans.publication(found.id(), version).orElseThrow(PublicationNotFoundException::new);
+    }
+
+    /** Hint for the UI: the caller could publish this case's plan in its current state. */
+    public boolean canPublish(CareBridgeUser user, DischargeCase found, CarePlan plan) {
+        return user.role() == Role.REVIEWER
+                && (found.status() == CaseStatus.REVIEW || found.status() == CaseStatus.ACTIVE)
+                && !plan.publishedIsCurrent()
+                && plan.tasks().stream().anyMatch(t -> t.content().status() != TaskStatus.CANCELLED)
+                && authorization.check(user.id(), found.ref(), PUBLISH).isEmpty();
+    }
+
+    /** Applied to the locked plan inside the publishing transaction. */
+    static List<PublishedTask> snapshot(DischargeCase found, CarePlan plan, int expectedRevision) {
+        List<CarePlanTask> kept = plan.tasks().stream()
+                .filter(t -> t.content().status() != TaskStatus.CANCELLED)
+                .toList();
+        // Whatever revision was sent, there is nothing to look at again.
+        if (kept.isEmpty()) {
+            throw new PlanNotPublishableException(PlanNotPublishableException.PLAN_EMPTY,
+                    "The plan has no tasks to publish.", Map.of());
+        }
+        if (plan.revision() != expectedRevision) {
+            throw new StalePlanRevisionException(plan.revision());
+        }
+        if (plan.publishedIsCurrent()) {
+            throw new CaseConflictException(ALREADY_PUBLISHED,
+                    "Revision " + plan.revision() + " of this plan is already published.");
+        }
+        Map<String, String> problems = new TreeMap<>();
+        for (CarePlanTask task : kept) {
+            TaskContent c = task.content();
+            if (!c.status().isFinal() && c.assigneeId() == null) {
+                problems.put("tasks." + task.id() + ".assigneeId", "Assign someone before publishing.");
+            }
+            Map<String, String> due = new TreeMap<>();
+            if (!c.status().isFinal()) {
+                checkDueDate(found, c.dueDate(), due);
+            }
+            due.values().forEach(message -> problems.put("tasks." + task.id() + ".dueDate", message));
+        }
+        if (!problems.isEmpty()) {
+            throw new PlanNotPublishableException(PlanNotPublishableException.PLAN_INCOMPLETE,
+                    "Some tasks are not ready to publish.", problems);
+        }
+        List<PublishedTask> snapshot = new ArrayList<>(kept.size());
+        kept.forEach(task -> snapshot.add(PublishedTask.of(task)));
+        return snapshot;
+    }
+
+    private static void requirePublishable(DischargeCase found) {
+        if (found.status() == CaseStatus.CLOSED) {
+            throw new CaseConflictException(CaseConflictException.CASE_CLOSED,
+                    "The care plan of a closed case cannot be published.");
+        }
+        if (found.status() != CaseStatus.REVIEW && found.status() != CaseStatus.ACTIVE) {
+            throw new CaseConflictException(PLAN_NOT_IN_REVIEW,
+                    "The coordinator has not sent this plan for review yet.");
+        }
     }
 
     /** Staff who may be assigned tasks on the case: active coordinators and reviewers of its unit. */

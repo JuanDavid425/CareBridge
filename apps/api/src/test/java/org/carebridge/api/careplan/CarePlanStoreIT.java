@@ -3,6 +3,7 @@ package org.carebridge.api.careplan;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -16,7 +17,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.Function;
 import java.util.function.Supplier;
+import org.carebridge.api.cases.CaseConflictException;
 import org.carebridge.api.identity.DemoSeedImporter;
 import org.carebridge.api.testsupport.PostgresForTests;
 import org.junit.jupiter.api.AfterAll;
@@ -54,7 +57,7 @@ class CarePlanStoreIT {
         transactions = new TransactionTemplate(new DataSourceTransactionManager(postgres.dataSource()));
         new DemoSeedImporter(jdbc, PasswordEncoderFactories.createDelegatingPasswordEncoder(), transactions, CLOCK)
                 .importFile(SEED, "local-demo-password");
-        store = new JdbcCarePlanStore(jdbc);
+        store = new JdbcCarePlanStore(jdbc, JsonMapper.builder().findAndAddModules().build());
         caseId = jdbc.sql("SELECT id FROM discharge_cases WHERE reference = 'DEMO-CASE-008'").query(UUID.class).single();
         unitId = jdbc.sql("SELECT care_unit_id FROM discharge_cases WHERE id = :id").param("id", caseId)
                 .query(UUID.class).single();
@@ -275,5 +278,126 @@ class CarePlanStoreIT {
                 VALUES (:plan, :case, 'education', 'Proposal', 'patient', :doc, 1, repeat('c', 64), 0, 5)
                 """).param("plan", planId).param("case", caseId).param("doc", foreignDoc).update())
                 .isInstanceOf(DataAccessException.class);
+    }
+
+    // ---- publication ---------------------------------------------------------------------------
+
+    /** A fresh case of the same unit (its staff can be assignees), apart from the hand-made approval above. */
+    private static UUID[] publishingCase() {
+        return jdbc.sql("""
+                SELECT id, care_unit_id FROM discharge_cases
+                 WHERE id <> :a AND care_unit_id = :unit AND NOT EXISTS (SELECT 1 FROM care_plans p WHERE p.case_id = discharge_cases.id)
+                 ORDER BY reference LIMIT 1
+                """).param("a", caseId).param("unit", unitId)
+                .query((rs, n) -> new UUID[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)})
+                .single();
+    }
+
+    /** The service's revision and already-published rules, without its case checks. */
+    private static Function<CarePlan, List<PublishedTask>> atRevision(int expected) {
+        return plan -> {
+            if (plan.revision() != expected) {
+                throw new StalePlanRevisionException(plan.revision());
+            }
+            if (plan.publishedIsCurrent()) {
+                throw new CaseConflictException("already_published", "published");
+            }
+            return plan.tasks().stream().map(PublishedTask::of).toList();
+        };
+    }
+
+    @Test
+    void publicationStoresTheSnapshotAndMovesThePublishedVersion() {
+        UUID[] target = publishingCase();
+        TaskContent first = content("Book follow-up visit").withAssignee(reviewer);
+        CarePlanTask task = tx(() -> store.createTask(target[0], target[1], first, coordinator));
+        int revision = store.plan(target[0]).revision();
+
+        PlanPublication published = tx(() -> store.publish(target[0], reviewer, atRevision(revision)));
+
+        assertThat(published.version()).isEqualTo(1);
+        assertThat(published.planRevision()).isEqualTo(revision);
+        assertThat(published.reviewerName()).isNotBlank();
+        assertThat(published.tasks()).containsExactly(PublishedTask.of(task));
+        assertThat(published.snapshotSha256()).isEqualTo(PlanPublication.snapshotSha256(published.tasks()));
+        assertThat(jdbc.sql("SELECT task_count FROM care_plan_approvals WHERE plan_id = :plan")
+                .param("plan", task.planId()).query(Integer.class).single()).isEqualTo(1);
+
+        CarePlan plan = store.plan(target[0]);
+        assertThat(plan.publishedVersion()).isEqualTo(1);
+        assertThat(plan.publishedRevision()).isEqualTo(revision);
+        assertThat(plan.publishedIsCurrent()).isTrue();
+        CarePlanEvent event = store.events(target[0]).getLast();
+        assertThat(event.type()).isEqualTo(CarePlanEvent.PLAN_PUBLISHED);
+        assertThat(event.taskId()).isNull();
+        assertThat(event.actorId()).isEqualTo(reviewer);
+        assertThat(event.planRevision()).isEqualTo(revision);
+        assertThat(event.afterSha256()).isEqualTo(published.snapshotSha256());
+
+        // Editing the live task leaves the published snapshot as approved.
+        tx(() -> store.updateTask(target[0], task.id(), 1, new TaskChange(
+                task.content().withFields(TaskKind.EDUCATION, "Changed after publication", "", TaskAudience.PATIENT,
+                        task.content().dueDate()), CarePlanEvent.TASK_UPDATED, List.of("kind", "title")),
+                coordinator));
+        assertThat(store.plan(target[0]).publishedIsCurrent()).isFalse();
+        assertThat(store.publication(target[0], 1).orElseThrow()).isEqualTo(published);
+
+        PlanPublication second = tx(() -> store.publish(target[0], reviewer, atRevision(revision + 1)));
+        assertThat(second.version()).isEqualTo(2);
+        assertThat(second.tasks().getFirst().title()).isEqualTo("Changed after publication");
+        assertThat(store.publications(target[0])).extracting(PlanPublication::version).containsExactly(2, 1);
+    }
+
+    @Test
+    void racingPublishersAndEditorsLeaveOnePublicationOfOneRevision() throws Exception {
+        UUID[] target = publishingCase();
+        CarePlanTask task = tx(() -> store.createTask(target[0], target[1],
+                content("Medicine review").withAssignee(reviewer), coordinator));
+        int revision = store.plan(target[0]).revision();
+        int workers = 8;
+        ExecutorService pool = Executors.newFixedThreadPool(workers + 1);
+        CountDownLatch go = new CountDownLatch(1);
+        List<Future<String>> results = new ArrayList<>();
+        for (int i = 0; i < workers; i++) {
+            results.add(pool.submit(() -> {
+                go.await();
+                try {
+                    tx(() -> store.publish(target[0], reviewer, atRevision(revision)));
+                    return "published";
+                } catch (StalePlanRevisionException e) {
+                    return "stale";
+                } catch (CaseConflictException e) {
+                    return "already";
+                }
+            }));
+        }
+        Future<CarePlanTask> edit = pool.submit(() -> {
+            go.await();
+            return tx(() -> store.updateTask(target[0], task.id(), 1, new TaskChange(
+                    task.content().withFields(TaskKind.MEDICATION_REVIEW, "Medicine review (edited)", "",
+                            TaskAudience.PATIENT, task.content().dueDate()),
+                    CarePlanEvent.TASK_UPDATED, List.of("kind", "title")), coordinator));
+        });
+        go.countDown();
+        List<String> outcomes = new ArrayList<>();
+        for (Future<String> result : results) {
+            outcomes.add(result.get());
+        }
+        edit.get();
+        pool.shutdown();
+
+        // Either a publisher got the lock before the edit (one publication of the reviewed revision,
+        // the others already published or stale) or the edit came first (everyone stale).
+        assertThat(outcomes.stream().filter("published"::equals).count()).isLessThanOrEqualTo(1);
+        List<PlanPublication> stored = store.publications(target[0]);
+        assertThat(stored).hasSizeLessThanOrEqualTo(1);
+        stored.forEach(p -> {
+            assertThat(p.planRevision()).isEqualTo(revision);
+            assertThat(p.tasks().getFirst().title()).isEqualTo("Medicine review");
+        });
+        assertThat(store.plan(target[0]).revision()).isEqualTo(revision + 1);
+        assertThat(jdbc.sql("SELECT count(*) FROM care_plan_events e JOIN care_plans p ON p.id = e.plan_id "
+                        + "WHERE p.case_id = :case AND e.type = 'plan_published'")
+                .param("case", target[0]).query(Long.class).single()).isEqualTo(stored.size());
     }
 }
