@@ -220,6 +220,16 @@ textarea:focus-visible,
   content: '⚠ ';
 }
 
+/* An alert with a heading line and a list: keep the icon on the heading line. */
+.form-error > p:first-child {
+  display: inline;
+}
+
+.form-error ul {
+  margin: 0.4rem 0 0.6rem;
+  font-weight: normal;
+}
+
 .notice {
   padding: 0.6rem 0.8rem;
   border-left: 4px solid #0b5cad;
@@ -337,7 +347,9 @@ textarea:focus-visible,
 .filters select,
 .case-form input,
 .case-form select,
-.case-form textarea {
+.case-form textarea,
+.task-card select,
+.inline-form input {
   font: inherit;
   padding: 0.4rem 0.6rem;
   border: 1px solid #8c959f;
@@ -733,6 +745,8 @@ textarea:focus-visible,
 
 .task-card {
   display: grid;
+  /* minmax(0, …): selects and buttons shrink to the card instead of widening it. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
   margin-bottom: 0.75rem;
   padding: 0.75rem;
@@ -766,4 +780,9 @@ textarea:focus-visible,
 .inline-form {
   display: grid;
   gap: 0.25rem;
+}
+
+.task-card select,
+.inline-form input {
+  max-width: 100%;
 }
