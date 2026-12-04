@@ -4,6 +4,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import java.util.TreeMap;
 import org.carebridge.api.assignment.CaseAccessDeniedException;
+import org.carebridge.api.careplan.StaleTaskVersionException;
+import org.carebridge.api.careplan.TaskNotFoundException;
 import org.carebridge.api.cases.CaseConflictException;
 import org.carebridge.api.cases.CaseETags;
 import org.carebridge.api.cases.CaseNotFoundException;
@@ -149,6 +151,22 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiError.of("integrity_check_failed",
                         "This document version failed its integrity check and cannot be shown.",
+                        RequestIdFilter.of(request)));
+    }
+
+    // ---- care plans --------------------------------------------------------------------------
+
+    @ExceptionHandler(TaskNotFoundException.class)
+    ResponseEntity<ApiError> taskNotFound(HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiError.of("not_found", "That task does not exist.", RequestIdFilter.of(request)));
+    }
+
+    @ExceptionHandler(StaleTaskVersionException.class)
+    ResponseEntity<ApiError> staleTask(StaleTaskVersionException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED)
+                .eTag(CaseETags.of(ex.currentVersion()))
+                .body(ApiError.of("stale_version", "This task changed since you opened it. Reload and try again.",
                         RequestIdFilter.of(request)));
     }
 }

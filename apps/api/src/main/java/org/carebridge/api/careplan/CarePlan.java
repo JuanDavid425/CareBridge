@@ -1,0 +1,22 @@
+package org.carebridge.api.careplan;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * The care plan of one case. A case without tasks has no stored plan yet; it is shown as an empty
+ * plan at revision 0.
+ *
+ * @param revision         moves forward on every task change; a publication names the revision it approves
+ * @param publishedVersion the latest publication, null while the plan has never been published
+ */
+public record CarePlan(UUID id, UUID caseId, int revision, Integer publishedVersion, List<CarePlanTask> tasks) {
+
+    public CarePlan {
+        tasks = List.copyOf(tasks);
+    }
+
+    public static CarePlan empty(UUID caseId) {
+        return new CarePlan(null, caseId, 0, null, List.of());
+    }
+}
