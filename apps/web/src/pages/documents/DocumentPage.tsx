@@ -20,6 +20,8 @@ import {
 import type { DocumentDetailView, PreviewView, VersionView } from '../../documents/types';
 import { formatBytes, kindLabel, precheckFile, uploadProblem, type UploadProblem } from '../../documents/upload';
 import { AccessDenied } from '../AccessDenied';
+import { highlightLine, linesLabel, spanLines } from '../../extraction/proposals';
+import { ProposalPanel, useExtraction } from './ProposalPanel';
 import { FileField, UploadRefusal } from './UploadFields';
 
 type Load =
@@ -59,6 +61,8 @@ export function DocumentPage() {
   );
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  const extraction = useExtraction(caseId, documentId);
+  const [shownLines, setShownLines] = useState<PreviewLine[]>();
 
   useEffect(() => {
     let cancelled = false;
@@ -101,6 +105,13 @@ export function DocumentPage() {
   const compared = versionParam(params.get('compare'), versions);
   const other = compared && compared.version !== shown.version ? compared : undefined;
   const canUpload = me.permissions.includes('document.upload') && caseData.status !== 'closed';
+  const proposalId = params.get('proposal');
+  const selectedProposal =
+    extraction.load.status === 'ready'
+      ? extraction.load.proposals.find(
+          (p) => p.id === proposalId && p.source.version === shown.version && p.source.textSha256 === shown.textSha256,
+        )
+      : undefined;
 
   function update(changes: Record<string, string | undefined>) {
     const next = new URLSearchParams(params);
@@ -128,7 +139,7 @@ export function DocumentPage() {
         </p>
       )}
 
-      <div className="document-layout">
+      <div className={other ? 'document-layout' : 'document-layout document-layout--with-proposals'}>
         <aside className="document-side" aria-label="Versions">
           <h2>Versions</h2>
           <ol className="version-list" reversed>
@@ -138,7 +149,7 @@ export function DocumentPage() {
                   type="button"
                   className={v.version === shown.version ? 'version version--selected' : 'version'}
                   aria-current={v.version === shown.version ? 'true' : undefined}
-                  onClick={() => update({ v: String(v.version), line: undefined })}
+                  onClick={() => update({ v: String(v.version), line: undefined, proposal: undefined })}
                 >
                   <strong>Version {v.version}</strong>
                   {v.version === doc.currentVersion && <span className="badge">current</span>}
@@ -194,13 +205,27 @@ export function DocumentPage() {
         {other ? (
           <ComparePane caseId={caseId} documentId={doc.id} left={other} right={shown} />
         ) : (
-          <PreviewPane
-            caseId={caseId}
-            documentId={doc.id}
-            version={shown}
-            line={params.get('line')}
-            onLine={(line) => update({ line: line === undefined ? undefined : String(line) })}
-          />
+          <>
+            <PreviewPane
+              caseId={caseId}
+              documentId={doc.id}
+              version={shown}
+              line={params.get('line')}
+              onLine={(line) => update({ line: line === undefined ? undefined : String(line), proposal: undefined })}
+              highlight={selectedProposal?.source}
+              onLines={setShownLines}
+            />
+            <ProposalPanel
+              caseId={caseId}
+              documentId={doc.id}
+              version={shown}
+              lines={shownLines}
+              closed={caseData.status === 'closed'}
+              selectedId={selectedProposal?.id ?? null}
+              onSelect={(id) => update({ proposal: id, line: undefined })}
+              extraction={extraction}
+            />
+          </>
         )}
       </div>
     </article>
@@ -303,15 +328,33 @@ function PreviewPane({
   version,
   line,
   onLine,
+  highlight,
+  onLines,
 }: {
   caseId: string;
   documentId: string;
   version: VersionView;
   line: string | null;
   onLine(line: number | undefined): void;
+  /** A proposal's source span (code points) to mark in the text. */
+  highlight?: { start: number; end: number };
+  /** Lines of this version once the text is verified, so the proposal list can name them. */
+  onLines?(lines: PreviewLine[] | undefined): void;
 }) {
   const state = usePreview(caseId, documentId, version);
   const label = `version ${version.version}`;
+  const verifiedLines = state.status === 'ready' && state.check === 'verified' ? state.lines : undefined;
+  useEffect(() => {
+    onLines?.(verifiedLines);
+  }, [verifiedLines, onLines]);
+  // Spans are only marked on text whose hash and offsets checked out.
+  const span = verifiedLines ? highlight : undefined;
+  const spanStart = span?.start;
+  useEffect(() => {
+    if (spanStart === undefined) return;
+    const marked = document.querySelector('.note-line--source');
+    if (marked && typeof marked.scrollIntoView === 'function') marked.scrollIntoView({ block: 'nearest' });
+  }, [spanStart]);
   if (state.status !== 'ready') {
     return (
       <section className="preview" aria-label={`Text of ${label}`}>
@@ -321,17 +364,29 @@ function PreviewPane({
   }
   const selected = selectedLine(line, state.lines.length);
   const chosen = selected ? state.lines[selected - 1] : undefined;
+  const sourceLines = span ? spanLines(span, state.lines) : [];
   return (
     <section className="preview" aria-label={`Text of ${label}`}>
       <CheckNotice check={state.check} />
       <p className="muted" aria-live="polite">
-        {chosen
-          ? `Line ${chosen.number}: characters ${chosen.start}–${chosen.end} (code points, end exclusive).`
-          : 'Select a line number to see its source offsets.'}
+        {span
+          ? `Proposal source: characters ${span.start}–${span.end} on ${linesLabel(sourceLines)} (code points, end exclusive).`
+          : chosen
+            ? `Line ${chosen.number}: characters ${chosen.start}–${chosen.end} (code points, end exclusive).`
+            : 'Select a line number to see its source offsets.'}
       </p>
       <ol className="note-lines">
         {state.lines.map((l) => (
-          <li key={l.number} className={l.number === selected ? 'note-line note-line--selected' : 'note-line'}>
+          <li
+            key={l.number}
+            className={
+              sourceLines.includes(l.number)
+                ? 'note-line note-line--source'
+                : l.number === selected
+                  ? 'note-line note-line--selected'
+                  : 'note-line'
+            }
+          >
             <button
               type="button"
               className="note-line__number"
@@ -341,7 +396,11 @@ function PreviewPane({
             >
               {l.number}
             </button>
-            <span className="note-line__text">{l.text}</span>
+            <span className="note-line__text">
+              {highlightLine(l, span).map((segment, index) =>
+                segment.marked ? <mark key={index}>{segment.text}</mark> : <span key={index}>{segment.text}</span>,
+              )}
+            </span>
           </li>
         ))}
       </ol>

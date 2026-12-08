@@ -19,6 +19,7 @@ import org.carebridge.api.documents.DocumentIntegrityException;
 import org.carebridge.api.documents.DocumentNotFoundException;
 import org.carebridge.api.documents.DocumentRejectedException;
 import org.carebridge.api.documents.StaleDocumentVersionException;
+import org.carebridge.api.extraction.ExtractionJobNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -171,6 +172,12 @@ public class ApiExceptionHandler {
                 .eTag(CaseETags.of(ex.currentVersion()))
                 .body(ApiError.of("stale_version", "This task changed since you opened it. Reload and try again.",
                         RequestIdFilter.of(request)));
+    }
+
+    @ExceptionHandler(ExtractionJobNotFoundException.class)
+    ResponseEntity<ApiError> extractionJobNotFound(HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiError.of("not_found", "That extraction run does not exist.", RequestIdFilter.of(request)));
     }
 
     @ExceptionHandler(PublicationNotFoundException.class)

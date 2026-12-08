@@ -33,5 +33,10 @@ carebridge:
   careplans:
     # testsupport.InMemoryCarePlanStore; JdbcCarePlanStore is covered by CarePlanStoreIT.
     store: memory
+  extraction:
+    # testsupport.InMemoryExtractionStore; JdbcExtractionStore is covered by ExtractionStoreIT.
+    store: memory
+    # Jobs run before the start request returns, so API tests see the finished run.
+    executor: inline
   demo:
     enabled: false
