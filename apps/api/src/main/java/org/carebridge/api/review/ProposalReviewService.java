@@ -61,6 +61,9 @@ public class ProposalReviewService {
 
     static final int MAX_REASON = 500;
 
+    /** Note versions shown in the review queue at most. */
+    public static final int QUEUE_LIMIT = 200;
+
     private static final Logger log = LoggerFactory.getLogger(ProposalReviewService.class);
 
     private final CaseStore cases;
@@ -167,6 +170,17 @@ public class ProposalReviewService {
         int count = store.supersedeStale(found.id(), user.id());
         log.info("Stale proposals superseded: case={} count={}", found.id(), count);
         return count;
+    }
+
+    /**
+     * The reviewer's queue: pending proposals of open cases they review, per note version, oldest
+     * first. Cases outside their units or care teams never appear (same scope as the case list).
+     */
+    public List<ProposalReviewStore.QueueEntry> queue(CareBridgeUser user) {
+        if (user.role() != Role.REVIEWER) {
+            throw new CaseAccessDeniedException(CaseAccessDenial.NO_PERMISSION, REVIEW, user.id());
+        }
+        return store.queue(authorization.scopeFor(user.id(), REVIEW), QUEUE_LIMIT);
     }
 
     private DischargeCase caseFor(CareBridgeUser user, UUID caseId) {

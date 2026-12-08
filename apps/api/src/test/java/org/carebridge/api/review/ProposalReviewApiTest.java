@@ -339,4 +339,59 @@ class ProposalReviewApiTest {
         mvc.perform(post(CASE_008 + "/proposals/supersede-stale").session(okafor).with(csrf()))
                 .andExpect(status().isConflict());
     }
+
+    @Test
+    void theQueueCountsPendingProposalsPerNoteVersionForTheReviewerOnly() throws Exception {
+        mvc.perform(get("/api/v1/review-queue").session(okafor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].case.id").value(CASE_ID.toString()))
+                .andExpect(jsonPath("$.items[0].case.reference").value("DEMO-CASE-008"))
+                .andExpect(jsonPath("$.items[0].document.id").value(documentId))
+                .andExpect(jsonPath("$.items[0].document.version").value(1))
+                .andExpect(jsonPath("$.items[0].pending").value(2))
+                .andExpect(jsonPath("$.items[0].stale").value(false))
+                .andExpect(jsonPath("$.pendingTotal").value(2))
+                .andExpect(jsonPath("$.truncated").value(false))
+                // Counts and labels only: no proposal text leaves through the queue.
+                .andExpect(jsonPath("$.items[0].title").doesNotExist());
+
+        decide(okafor, frame, reject("Delivered on the ward")).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/review-queue").session(okafor))
+                .andExpect(jsonPath("$.items[0].pending").value(1))
+                .andExpect(jsonPath("$.pendingTotal").value(1));
+
+        // A newer note version marks the rest stale until they are superseded.
+        mvc.perform(multipart(CASE_008 + "/documents/" + documentId + "/versions")
+                        .file(new MockMultipartFile("file", "summary.md", "text/markdown",
+                                (NOTE + "- Teach the caregiver the exercise sheet.\n").getBytes(StandardCharsets.UTF_8)))
+                        .header(HttpHeaders.IF_MATCH, "\"v1\"").session(maya).with(csrf()))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/v1/review-queue").session(okafor))
+                .andExpect(jsonPath("$.items[0].stale").value(true))
+                .andExpect(jsonPath("$.items[0].document.currentVersion").value(2));
+        mvc.perform(post(CASE_008 + "/proposals/supersede-stale").session(okafor).with(csrf()))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/review-queue").session(okafor))
+                .andExpect(jsonPath("$.items", hasSize(0)))
+                .andExpect(jsonPath("$.pendingTotal").value(0));
+    }
+
+    @Test
+    void theQueueIsForReviewersAndOnlyTheirCareTeams() throws Exception {
+        mvc.perform(get("/api/v1/review-queue").session(maya))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("forbidden"));
+        mvc.perform(get("/api/v1/review-queue").session(signIn("lee.admin")))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/review-queue").session(signIn("alvarez.patient")))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/review-queue")).andExpect(status().isUnauthorized());
+
+        // A closed case's proposals can no longer be decided, so they leave the queue.
+        cases.changeStatus(CASE_ID, 1, CaseStatus.OPEN, CaseStatus.CLOSED, InMemoryIdentityStore.idOf("maya.coordinator"));
+        mvc.perform(get("/api/v1/review-queue").session(okafor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items", hasSize(0)));
+    }
 }

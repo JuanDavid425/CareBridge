@@ -1,9 +1,17 @@
 package org.carebridge.api.testsupport;
 
 import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import org.carebridge.api.assignment.CaseScope;
 import org.carebridge.api.careplan.CarePlanTask;
+import org.carebridge.api.cases.DischargeCase;
 import org.carebridge.api.documents.SourceDocument;
 import org.carebridge.api.extraction.ProposalNotFoundException;
 import org.carebridge.api.extraction.ProposalReview;
@@ -17,12 +25,15 @@ public class InMemoryProposalReviewStore implements ProposalReviewStore {
     private final InMemoryExtractionStore proposals;
     private final InMemoryCarePlanStore plans;
     private final InMemoryDocumentStore documents;
+    private final InMemoryCaseStore cases;
     private final InMemoryIdentityStore identities;
     private final Clock clock;
 
     public InMemoryProposalReviewStore(InMemoryExtractionStore proposals, InMemoryCarePlanStore plans,
-            InMemoryDocumentStore documents, InMemoryIdentityStore identities, Clock clock) {
+            InMemoryDocumentStore documents, InMemoryCaseStore cases, InMemoryIdentityStore identities,
+            Clock clock) {
         this.proposals = proposals;
+        this.cases = cases;
         this.plans = plans;
         this.documents = documents;
         this.identities = identities;
@@ -73,6 +84,40 @@ public class InMemoryProposalReviewStore implements ProposalReviewStore {
             }
         }
         return count;
+    }
+
+    @Override
+    public synchronized List<QueueEntry> queue(CaseScope scope, int limit) {
+        if (scope.isEmpty()) {
+            return List.of();
+        }
+        record Key(UUID caseId, UUID documentId, int version) {
+        }
+        Map<Key, List<TaskProposal>> groups = new LinkedHashMap<>();
+        for (TaskProposal p : proposals.allPending()) {
+            Key key = new Key(p.caseId(), p.documentId(), p.sourceVersion());
+            groups.computeIfAbsent(key, k -> new ArrayList<>()).add(p);
+        }
+        return groups.entrySet().stream()
+                .map(e -> {
+                    DischargeCase c = cases.findById(e.getKey().caseId()).orElseThrow();
+                    if (c.status().isClosed() || scope.denialFor(c.ref()).isPresent()) {
+                        return null;
+                    }
+                    SourceDocument d = documents.find(c.id(), e.getKey().documentId()).orElseThrow();
+                    Instant oldest = e.getValue().stream().map(TaskProposal::createdAt).min(Comparator.naturalOrder())
+                            .orElseThrow();
+                    return new QueueEntry(c.id(), c.reference(), c.patient().displayName(), c.status(),
+                            c.dischargeDate(), d.id(), d.title(), e.getKey().version(), d.currentVersion(),
+                            e.getValue().size(), oldest);
+                })
+                .filter(Objects::nonNull)
+                .sorted(Comparator.comparing(QueueEntry::oldestProposedAt)
+                        .thenComparing(QueueEntry::caseReference)
+                        .thenComparing(QueueEntry::documentTitle)
+                        .thenComparingInt(QueueEntry::sourceVersion))
+                .limit(limit)
+                .toList();
     }
 
     private Result precheck(TaskProposal current, UUID reviewerId) {

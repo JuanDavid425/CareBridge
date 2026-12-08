@@ -889,3 +889,77 @@ textarea:focus-visible,
 .inline-form input {
   max-width: 100%;
 }
+
+/* Reviewer decision on the selected proposal. */
+.proposal-review {
+  margin: -0.25rem 0 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #d8dee4;
+  border-top: none;
+  border-radius: 0 0 6px 6px;
+  background: #f6f8fa;
+}
+
+.proposal-review .actions {
+  flex-wrap: wrap;
+}
+
+.proposal-review .case-form {
+  max-width: none;
+}
+
+.proposal-review input,
+.proposal-review select,
+.proposal-review textarea {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.proposal-keys {
+  margin: 0.5rem 0;
+  font-size: 0.85rem;
+}
+
+.proposal-keys dl {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0.4rem 0 0;
+}
+
+.proposal-keys dl > div {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.proposal-keys dd {
+  margin: 0;
+}
+
+kbd {
+  padding: 0 0.3rem;
+  border: 1px solid #afb8c1;
+  border-radius: 4px;
+  background: #fff;
+  font-family: inherit;
+  font-size: 0.8rem;
+}
+
+.review-queue {
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-queue li {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid #d8dee4;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.review-queue__stale {
+  border-color: #bf8700;
+}

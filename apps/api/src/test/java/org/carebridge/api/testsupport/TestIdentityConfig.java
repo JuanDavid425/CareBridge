@@ -53,7 +53,7 @@ public class TestIdentityConfig {
 
     @Bean
     InMemoryProposalReviewStore proposalReviewStore(InMemoryExtractionStore proposals, InMemoryCarePlanStore plans,
-            InMemoryDocumentStore documents, InMemoryIdentityStore identities, Clock clock) {
-        return new InMemoryProposalReviewStore(proposals, plans, documents, identities, clock);
+            InMemoryDocumentStore documents, InMemoryCaseStore cases, InMemoryIdentityStore identities, Clock clock) {
+        return new InMemoryProposalReviewStore(proposals, plans, documents, cases, identities, clock);
     }
 }

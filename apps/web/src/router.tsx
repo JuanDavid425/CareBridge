@@ -7,6 +7,7 @@ import { CaseDetailPage } from './pages/cases/CaseDetailPage';
 import { CaseListPage } from './pages/cases/CaseListPage';
 import { DocumentPage } from './pages/documents/DocumentPage';
 import { NotFound } from './pages/NotFound';
+import { ReviewQueuePage } from './pages/review/ReviewQueuePage';
 import { RoleMatrixPage } from './pages/RoleMatrixPage';
 import { SectionPage } from './pages/SectionPage';
 import { SignIn } from './pages/SignIn';
@@ -33,10 +34,7 @@ export const router = createBrowserRouter([
       { path: 'cases/new', element: <CaseCreatePage /> },
       { path: 'cases/:caseId', element: <CaseDetailPage /> },
       { path: 'cases/:caseId/documents/:documentId', element: <DocumentPage /> },
-      {
-        path: 'review',
-        element: <SectionPage item={staff('/staff/review')} emptyText="Nothing is waiting for review." />,
-      },
+      { path: 'review', element: <ReviewQueuePage item={staff('/staff/review')} /> },
       {
         path: 'plans',
         element: <SectionPage item={staff('/staff/plans')} emptyText="No care plans yet." />,

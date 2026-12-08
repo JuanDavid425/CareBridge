@@ -11,12 +11,14 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Supplier;
+import org.carebridge.api.assignment.CaseScope;
 import org.carebridge.api.careplan.TaskAudience;
 import org.carebridge.api.careplan.TaskContent;
 import org.carebridge.api.careplan.TaskKind;
@@ -234,6 +236,37 @@ class ProposalReviewStoreIT {
         assertThat(tx(() -> store.supersedeStale(caseId, reviewer))).isEqualTo(1);
         assertThat(tx(() -> store.supersedeStale(caseId, reviewer))).isZero();
         assertThat(proposals.proposals(caseId, TaskProposal.SUPERSEDED, document.id())).hasSize(2);
+    }
+
+    @Test
+    void theQueueGroupsPendingProposalsPerNoteVersionInsideTheScope() {
+        SourceDocument document = withProposals();
+        CaseScope mine = CaseScope.careTeam(reviewer, Set.of(unitId));
+
+        ProposalReviewStore.QueueEntry entry = entryFor(tx(() -> store.queue(mine, 200)), document);
+        assertThat(entry).isNotNull();
+        assertThat(entry.caseId()).isEqualTo(caseId);
+        assertThat(entry.caseReference()).isEqualTo("DEMO-CASE-008");
+        assertThat(entry.documentTitle()).isEqualTo("Discharge summary");
+        assertThat(entry.pending()).isEqualTo(2);
+        assertThat(entry.sourceVersion()).isEqualTo(1).isEqualTo(entry.currentVersion());
+
+        // Same unit but not on the care team, or the right person in another unit: nothing.
+        assertThat(entryFor(tx(() -> store.queue(CaseScope.careTeam(UUID.randomUUID(), Set.of(unitId)), 200)),
+                document)).isNull();
+        assertThat(entryFor(tx(() -> store.queue(CaseScope.careTeam(reviewer, Set.of(UUID.randomUUID())), 200)),
+                document)).isNull();
+        assertThat(tx(() -> store.queue(CaseScope.none(reviewer), 200))).isEmpty();
+
+        TaskProposal first = pending(document).get(0);
+        tx(() -> store.reject(caseId, first.id(), "Not needed", reviewer));
+        assertThat(entryFor(tx(() -> store.queue(mine, 200)), document).pending()).isEqualTo(1);
+        assertThat(tx(() -> store.queue(mine, 1))).hasSize(1);
+    }
+
+    private static ProposalReviewStore.QueueEntry entryFor(List<ProposalReviewStore.QueueEntry> queue,
+            SourceDocument document) {
+        return queue.stream().filter(e -> e.documentId().equals(document.id())).findFirst().orElse(null);
     }
 
     @Test

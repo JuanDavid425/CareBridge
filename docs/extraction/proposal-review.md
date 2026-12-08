@@ -74,3 +74,47 @@ the new version to get fresh proposals.
 
 Logs carry proposal, task and document ids, statuses and edited field names, never proposal or
 note text.
+
+## Review queue
+
+`GET /api/v1/review-queue` (reviewers only; others get 403) lists, oldest first, the note versions
+with pending proposals on the open cases the reviewer is on: case reference, patient name, case
+status, discharge date, document title, the version the proposals were read from, the note's
+current version, the pending count and `stale` when the note has moved on. The scope is applied in
+the query, the same way as the case list, so a case outside the reviewer's units or care teams never
+appears. It returns counts and labels only, no proposal or note text. At most 200 note versions are
+listed (`truncated` says when more wait).
+
+The web app shows it at **Review queue** (`/staff/review`). Each entry links to the note version
+(`?v=`), where the proposals sit beside the text. Stale entries offer **Close outdated proposals**
+(the `supersede-stale` call above) and a link to the current version instead.
+
+## Workbench
+
+On the note page the reviewer selects a proposal; its source span is highlighted in the text and a
+decision group opens under it:
+
+| Control | Key | What it sends |
+|---|---|---|
+| Accept | A | `accept` with no edits. A proposal without timing opens the editor on the due date instead, because the API would refuse it. |
+| Edit… | E | The editor starts with the proposal's values. Only fields that differ after the API's own normalization are sent; an untouched form is a plain accept. It lists what changed. |
+| Reject… | R | `reject` with the one-line reason (required, at most 500 characters). |
+| — | J / ↓, K / ↑ | Next / previous proposal; focus follows the selection. |
+| — | Esc | Closes the open form and returns focus to the proposal. |
+
+Keys are ignored while typing in a field and with Ctrl, Alt, Meta or Shift held. The list of keys
+is under **Keyboard shortcuts** in the panel.
+
+- Decisions send the `textSha256` of the version on screen and stay disabled until the browser has
+  checked the loaded text against it.
+- While the plan waits for publication, Accept and Edit are disabled with an explanation; Reject
+  still works.
+- After a decision the next proposal is selected and focused, and a status line says what happened
+  to the plan ("added to the plan as a draft task" / "nothing was added to the plan").
+- A refused decision is explained in words. `proposal_decided`, `proposal_stale` and `case_closed`
+  reload the list; `source_mismatch` asks for a page reload; field errors (422) show next to the
+  field.
+- Coordinators see the same list and highlights but no decision controls.
+
+`apps/web/e2e/review.spec.ts` walks the queue and the keyboard flow with the mock model, and checks
+that a second session deciding the same proposal gets the "decided first" message.

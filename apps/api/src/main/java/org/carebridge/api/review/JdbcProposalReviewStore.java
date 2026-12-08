@@ -1,9 +1,17 @@
 package org.carebridge.api.review;
 
 import java.sql.Date;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import org.carebridge.api.assignment.CaseScope;
 import org.carebridge.api.careplan.CarePlanEvent;
 import org.carebridge.api.careplan.TaskContent;
+import org.carebridge.api.cases.CaseStatus;
 import org.carebridge.api.extraction.ExtractionStore;
 import org.carebridge.api.extraction.ProposalNotFoundException;
 import org.carebridge.api.extraction.TaskProposal;
@@ -186,5 +194,53 @@ public class JdbcProposalReviewStore implements ProposalReviewStore {
 
     private TaskProposal reload(UUID caseId, UUID proposalId) {
         return proposals.proposal(caseId, proposalId).orElseThrow(ProposalNotFoundException::new);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<QueueEntry> queue(CaseScope scope, int limit) {
+        if (scope.isEmpty()) {
+            return List.of();
+        }
+        StringBuilder where = new StringBuilder(" WHERE tp.status = 'pending' AND c.status <> 'closed'");
+        Map<String, Object> params = new HashMap<>();
+        params.put("account", scope.accountId());
+        params.put("limit", limit);
+        switch (scope.kind()) {
+            case CARE_TEAM -> {
+                where.append(" AND c.care_unit_id IN (:units)")
+                        .append(" AND EXISTS (SELECT 1 FROM case_assignments a")
+                        .append(" WHERE a.case_id = c.id AND a.user_id = :account)");
+                params.put("units", List.copyOf(scope.careUnitIds()));
+            }
+            case OWN_CASE -> where.append(" AND EXISTS (SELECT 1 FROM case_portal_links l")
+                    .append(" WHERE l.case_id = c.id AND l.user_id = :account)");
+            case NONE -> throw new IllegalStateException("empty scope");
+        }
+        return jdbc.sql("""
+                SELECT c.id AS case_id, c.reference, pt.display_name, c.status, c.discharge_date,
+                       d.id AS document_id, d.title, tp.source_version, d.current_version,
+                       count(*) AS pending, min(tp.created_at) AS oldest
+                  FROM task_proposals tp
+                  JOIN discharge_cases c ON c.id = tp.case_id
+                  JOIN patients pt ON pt.id = c.patient_id
+                  JOIN source_documents d ON d.id = tp.source_document_id AND d.case_id = tp.case_id
+                """ + where + """
+                 GROUP BY c.id, c.reference, pt.display_name, c.status, c.discharge_date,
+                          d.id, d.title, tp.source_version, d.current_version
+                 ORDER BY min(tp.created_at), c.reference, d.title, d.id, tp.source_version
+                 LIMIT :limit
+                """)
+                .params(params)
+                .query(JdbcProposalReviewStore::queueEntry)
+                .list();
+    }
+
+    private static QueueEntry queueEntry(ResultSet rs, int row) throws SQLException {
+        return new QueueEntry(rs.getObject("case_id", UUID.class), rs.getString("reference"),
+                rs.getString("display_name"), CaseStatus.fromCode(rs.getString("status")),
+                rs.getObject("discharge_date", LocalDate.class), rs.getObject("document_id", UUID.class),
+                rs.getString("title"), rs.getInt("source_version"), rs.getInt("current_version"),
+                rs.getInt("pending"), rs.getTimestamp("oldest").toInstant());
     }
 }

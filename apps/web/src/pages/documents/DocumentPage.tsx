@@ -224,6 +224,12 @@ export function DocumentPage() {
               selectedId={selectedProposal?.id ?? null}
               onSelect={(id) => update({ proposal: id, line: undefined })}
               extraction={extraction}
+              review={{
+                canReview: me.permissions.includes('proposal.review') && caseData.status !== 'closed',
+                planInReview: caseData.status === 'review',
+                dischargeDate: caseData.dischargeDate,
+                isCurrentVersion: shown.version === doc.currentVersion,
+              }}
             />
           </>
         )}

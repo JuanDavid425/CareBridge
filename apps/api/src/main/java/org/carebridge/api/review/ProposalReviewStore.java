@@ -1,10 +1,13 @@
 package org.carebridge.api.review;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import org.carebridge.api.assignment.CaseScope;
 import org.carebridge.api.careplan.TaskContent;
+import org.carebridge.api.cases.CaseStatus;
 import org.carebridge.api.extraction.TaskProposal;
 
 /**
@@ -65,4 +68,21 @@ public interface ProposalReviewStore {
      * how many changed.
      */
     int supersedeStale(UUID caseId, UUID reviewerId);
+
+    /**
+     * One line of the review queue: the pending proposals read from one version of one note.
+     *
+     * @param currentVersion   the note's current version; above {@code sourceVersion} the proposals are stale
+     * @param oldestProposedAt when the oldest of them was proposed (the queue is ordered by it)
+     */
+    record QueueEntry(UUID caseId, String caseReference, String patientName, CaseStatus caseStatus,
+            LocalDate dischargeDate, UUID documentId, String documentTitle, int sourceVersion, int currentVersion,
+            int pending, Instant oldestProposedAt) {
+    }
+
+    /**
+     * Pending proposals of open cases in {@code scope}, grouped per note version, oldest first, at
+     * most {@code limit} groups. The scope is applied in the query, like the case list.
+     */
+    List<QueueEntry> queue(CaseScope scope, int limit);
 }

@@ -135,6 +135,11 @@ public class InMemoryExtractionStore implements ExtractionStore {
         return proposals.stream().filter(p -> p.id().equals(proposalId) && p.caseId().equals(caseId)).findFirst();
     }
 
+    /** Every pending proposal of every case, for the review queue. */
+    public synchronized List<TaskProposal> allPending() {
+        return proposals.stream().filter(TaskProposal::isPending).toList();
+    }
+
     /** Stores a decision; like the V8 trigger, only a pending proposal can be decided. */
     public synchronized void decide(TaskProposal decided) {
         for (int i = 0; i < proposals.size(); i++) {
