@@ -25,6 +25,7 @@ public record CarePlanTask(
         Instant completedAt) {
 
     public static final String MANUAL = "manual";
+    public static final String PROPOSAL = "proposal";
 
     public CarePlanTask {
         Objects.requireNonNull(id, "id");

@@ -27,6 +27,8 @@ public record CarePlanEvent(
         Instant occurredAt) {
 
     public static final String TASK_CREATED = "task_created";
+    /** A reviewer accepted a proposal; {@code changedFields} lists what they edited, no before hash. */
+    public static final String TASK_FROM_PROPOSAL = "task_from_proposal";
     public static final String TASK_UPDATED = "task_updated";
     public static final String TASK_ASSIGNED = "task_assigned";
     public static final String TASK_STATUS_CHANGED = "task_status_changed";

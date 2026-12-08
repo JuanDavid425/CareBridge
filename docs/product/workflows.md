@@ -48,12 +48,14 @@ stateDiagram-v2
   pending --> accepted
   pending --> edited
   pending --> rejected
+  pending --> superseded: note re-uploaded
   accepted --> [*]: creates plan task
   edited --> [*]: creates plan task
   rejected --> [*]
+  superseded --> [*]
 ```
 
-An accepted or edited proposal creates an independent plan task in the same transaction. A proposal whose source span no longer matches its document hash cannot be approved.
+An accepted or edited proposal creates an independent plan task in the same transaction. A proposal whose source span no longer matches its document hash cannot be approved; once the note has a newer version the proposal is superseded. Details: [../extraction/proposal-review.md](../extraction/proposal-review.md).
 
 ## Task lifecycle
 

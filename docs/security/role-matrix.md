@@ -23,6 +23,7 @@ migration disagree.
 | coordinator | case.update | unit |
 | coordinator | document.upload | unit |
 | coordinator | document.read | unit |
+| coordinator | proposal.request | unit |
 | coordinator | task.edit | unit |
 | coordinator | task.assign | unit |
 | coordinator | audit.read | unit |
@@ -41,6 +42,7 @@ migration disagree.
 What is deliberately missing:
 
 - Coordinators cannot `proposal.review` or `plan.publish`: whoever writes a plan does not approve it.
+  They can ask a model to read a note (`proposal.request`), but its proposals wait for a reviewer.
 - Reviewers cannot `case.create`, `case.update`, `document.upload` or `task.edit`; they correct
   proposals through review and decide whether a case leaves review (`plan.publish`).
 - Patients and caregivers hold nothing with `unit` scope, so no staff screen or draft is reachable.
@@ -62,6 +64,8 @@ What is deliberately missing:
 | `PUT …/plan/tasks/{taskId}/assignee`, `GET …/plan/assignees` | `task.assign` on that case; the assignee must be an active coordinator or reviewer of the case's unit | 403 `forbidden` (422 for other assignees) |
 | `POST …/plan/publish` | `plan.publish` on that case and the reviewer role (the approvals table repeats it with a foreign key to `users (id, role)`); case in review or active, body names the reviewed `planRevision` (409 `stale_plan_revision`, `already_published`, `plan_empty`, `plan_incomplete` with one field per task, `plan_not_in_review`) | 403 `forbidden` |
 | `GET …/plan/publications`, `GET …/plan/publications/{version}` | `case.read` on that case; the snapshot holds the tasks exactly as approved | 403 `forbidden` (404 `not_found` for unknown versions) |
+| `POST …/extractions` | `proposal.request` on that case, then `document.read` for the note (the stored bytes are re-hashed first); refused for closed cases (409 `case_closed`) | 403 `forbidden` (404 `not_found` for unknown documents or versions) |
+| `GET …/extractions`, `GET …/extractions/{jobId}`, `GET …/proposals` | `case.read` on that case; proposals stay `pending` until a reviewer decides | 403 `forbidden` (404 `not_found` for unknown runs) |
 | `POST /api/v1/cases`, `GET /api/v1/care-units/{id}/reviewers` | `case.create` with an active membership in that unit | 403 `forbidden` |
 | State-changing request without a matching `X-XSRF-TOKEN` header | CSRF | 403 `csrf_token_invalid` |
 

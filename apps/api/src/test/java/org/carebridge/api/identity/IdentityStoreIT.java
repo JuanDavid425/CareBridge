@@ -88,7 +88,7 @@ class IdentityStoreIT {
 
     @Test
     void roleMatrixIsSeededByTheMigration() {
-        assertThat(store.roleMatrix()).hasSize(18)
+        assertThat(store.roleMatrix()).hasSize(19)
                 .contains(new RolePermission(Role.COORDINATOR, "case.update", RolePermission.Scope.UNIT))
                 .contains(new RolePermission(Role.REVIEWER, "proposal.review", RolePermission.Scope.UNIT))
                 .contains(new RolePermission(Role.PATIENT, "plan.read_published", RolePermission.Scope.OWN_CASE))

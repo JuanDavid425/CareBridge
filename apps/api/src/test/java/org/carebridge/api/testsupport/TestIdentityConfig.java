@@ -45,4 +45,15 @@ public class TestIdentityConfig {
     InMemoryCarePlanStore carePlanStore(InMemoryIdentityStore identities, Clock clock) {
         return new InMemoryCarePlanStore(identities, clock);
     }
+
+    @Bean
+    InMemoryExtractionStore extractionStore(InMemoryIdentityStore identities, Clock clock) {
+        return new InMemoryExtractionStore(identities, clock);
+    }
+
+    @Bean
+    InMemoryProposalReviewStore proposalReviewStore(InMemoryExtractionStore proposals, InMemoryCarePlanStore plans,
+            InMemoryDocumentStore documents, InMemoryCaseStore cases, InMemoryIdentityStore identities, Clock clock) {
+        return new InMemoryProposalReviewStore(proposals, plans, documents, cases, identities, clock);
+    }
 }

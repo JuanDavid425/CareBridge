@@ -502,6 +502,109 @@ textarea:focus-visible,
   margin-top: 0;
 }
 
+/* With proposals: versions, the note, and the proposed tasks beside it. */
+.document-layout--with-proposals {
+  grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr) minmax(16rem, 22rem);
+}
+
+@media (max-width: 75rem) {
+  .document-layout--with-proposals {
+    grid-template-columns: minmax(14rem, 20rem) minmax(0, 1fr);
+  }
+
+  .document-layout--with-proposals .proposal-panel {
+    grid-column: 1 / -1;
+  }
+}
+
+.proposal-panel {
+  min-width: 0;
+}
+
+.proposal-panel h2 {
+  margin-top: 0;
+}
+
+.proposal-panel__run {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.proposal-list {
+  margin: 1rem 0 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.proposal {
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+  margin-bottom: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #d8dee4;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  text-align: left;
+  font-weight: normal;
+}
+
+.proposal--selected {
+  border-color: #9a6700;
+  box-shadow: inset 4px 0 0 #bf8700;
+}
+
+.proposal__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.proposal__title {
+  overflow-wrap: anywhere;
+}
+
+.proposal__instructions {
+  white-space: pre-wrap;
+  font-size: 0.9rem;
+}
+
+.proposal-panel__note {
+  font-size: 0.85rem;
+}
+
+/* Confidence is the model's own label; shown in words, never colour alone. */
+.confidence {
+  padding: 0 0.4rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.8rem;
+}
+
+.confidence--high {
+  color: #1a7f37;
+}
+
+.confidence--medium {
+  color: #57606a;
+}
+
+.confidence--low {
+  color: #9a6700;
+}
+
+.note-line--source {
+  background: #fff8e1;
+}
+
+.note-line mark {
+  background: #ffd33d;
+  color: inherit;
+  outline: 1px solid #bf8700;
+}
+
 /* A file input is as wide as its button and file name; let it shrink on phones. */
 .case-form input[type='file'] {
   min-width: 0;
@@ -785,4 +888,78 @@ textarea:focus-visible,
 .task-card select,
 .inline-form input {
   max-width: 100%;
+}
+
+/* Reviewer decision on the selected proposal. */
+.proposal-review {
+  margin: -0.25rem 0 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #d8dee4;
+  border-top: none;
+  border-radius: 0 0 6px 6px;
+  background: #f6f8fa;
+}
+
+.proposal-review .actions {
+  flex-wrap: wrap;
+}
+
+.proposal-review .case-form {
+  max-width: none;
+}
+
+.proposal-review input,
+.proposal-review select,
+.proposal-review textarea {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.proposal-keys {
+  margin: 0.5rem 0;
+  font-size: 0.85rem;
+}
+
+.proposal-keys dl {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0.4rem 0 0;
+}
+
+.proposal-keys dl > div {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.proposal-keys dd {
+  margin: 0;
+}
+
+kbd {
+  padding: 0 0.3rem;
+  border: 1px solid #afb8c1;
+  border-radius: 4px;
+  background: #fff;
+  font-family: inherit;
+  font-size: 0.8rem;
+}
+
+.review-queue {
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-queue li {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid #d8dee4;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.review-queue__stale {
+  border-color: #bf8700;
 }

@@ -35,6 +35,7 @@ public class InMemoryIdentityStore implements IdentityStore {
             new RolePermission(Role.COORDINATOR, "case.update", Scope.UNIT),
             new RolePermission(Role.COORDINATOR, "document.read", Scope.UNIT),
             new RolePermission(Role.COORDINATOR, "document.upload", Scope.UNIT),
+            new RolePermission(Role.COORDINATOR, "proposal.request", Scope.UNIT),
             new RolePermission(Role.COORDINATOR, "task.assign", Scope.UNIT),
             new RolePermission(Role.COORDINATOR, "task.edit", Scope.UNIT),
             new RolePermission(Role.PATIENT, "plan.read_published", Scope.OWN_CASE),
