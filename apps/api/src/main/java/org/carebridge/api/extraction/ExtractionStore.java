@@ -41,4 +41,7 @@ public interface ExtractionStore {
      * and one document.
      */
     List<TaskProposal> proposals(UUID caseId, String status, UUID documentId);
+
+    /** One proposal of the case, decided or not. */
+    Optional<TaskProposal> proposal(UUID caseId, UUID proposalId);
 }

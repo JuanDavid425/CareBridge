@@ -20,6 +20,7 @@ import org.carebridge.api.documents.DocumentNotFoundException;
 import org.carebridge.api.documents.DocumentRejectedException;
 import org.carebridge.api.documents.StaleDocumentVersionException;
 import org.carebridge.api.extraction.ExtractionJobNotFoundException;
+import org.carebridge.api.extraction.ProposalNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -178,6 +179,12 @@ public class ApiExceptionHandler {
     ResponseEntity<ApiError> extractionJobNotFound(HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(ApiError.of("not_found", "That extraction run does not exist.", RequestIdFilter.of(request)));
+    }
+
+    @ExceptionHandler(ProposalNotFoundException.class)
+    ResponseEntity<ApiError> proposalNotFound(HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiError.of("not_found", "That proposal does not exist.", RequestIdFilter.of(request)));
     }
 
     @ExceptionHandler(PublicationNotFoundException.class)

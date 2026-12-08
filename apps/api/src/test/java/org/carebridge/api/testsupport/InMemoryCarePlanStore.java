@@ -32,6 +32,7 @@ public class InMemoryCarePlanStore implements CarePlanStore {
     private final Map<UUID, CarePlanTask> tasks = new LinkedHashMap<>();
     private final List<CarePlanEvent> events = new ArrayList<>();
     private final List<PlanPublication> publications = new ArrayList<>();
+    private final java.util.Set<UUID> proposalIds = new java.util.HashSet<>();
 
     public InMemoryCarePlanStore(InMemoryIdentityStore identities, Clock clock) {
         this.identities = identities;
@@ -43,6 +44,7 @@ public class InMemoryCarePlanStore implements CarePlanStore {
         tasks.clear();
         events.clear();
         publications.clear();
+        proposalIds.clear();
     }
 
     @Override
@@ -75,6 +77,28 @@ public class InMemoryCarePlanStore implements CarePlanStore {
         tasks.put(task.id(), task);
         event(plan, task.id(), actorId, CarePlanEvent.TASK_CREATED, null, null, List.of(), 1, null, content.sha256());
         return task;
+    }
+
+    /** What {@code JdbcProposalReviewStore.accept} writes to the plan: the task and a task_from_proposal event. */
+    public synchronized CarePlanTask createFromProposal(UUID caseId, UUID proposalId, TaskContent content,
+            List<String> editedFields, UUID actorId) {
+        plans.computeIfAbsent(caseId, id -> new CarePlan(UUID.randomUUID(), id, 0, null, null, List.of()));
+        if (proposalIds.contains(proposalId)) {
+            throw new IllegalStateException("care_plan_tasks_proposal_key");
+        }
+        proposalIds.add(proposalId);
+        CarePlan plan = advance(caseId);
+        Instant now = clock.instant();
+        CarePlanTask task = new CarePlanTask(UUID.randomUUID(), plan.id(), caseId, CarePlanTask.PROPOSAL, content,
+                nameOf(content.assigneeId()), 1, actorId, now, now, null);
+        tasks.put(task.id(), task);
+        event(plan, task.id(), actorId, CarePlanEvent.TASK_FROM_PROPOSAL, null, null, editedFields, 1, null,
+                content.sha256());
+        return task;
+    }
+
+    public synchronized int revision(UUID caseId) {
+        return plans.get(caseId).revision();
     }
 
     @Override

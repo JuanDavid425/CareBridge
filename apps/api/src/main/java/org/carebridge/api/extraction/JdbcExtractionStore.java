@@ -5,6 +5,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,8 +38,13 @@ public class JdbcExtractionStore implements ExtractionStore {
     private static final String PROPOSAL_SELECT = """
             SELECT p.id, p.case_id, p.extraction_job_id, p.status, p.kind, p.title, p.instructions, p.audience,
                    p.due_in_days, p.confidence, p.source_document_id, p.source_version, p.source_text_sha256,
-                   p.span_start, p.span_end, p.created_at
+                   p.span_start, p.span_end, p.created_at, p.reviewed_by, ru.display_name AS reviewed_by_name,
+                   p.reviewed_at, p.decision_reason, p.edited_fields, p.superseded_by_version, p.proposed_due_date,
+                   p.approved_kind, p.approved_title, p.approved_instructions, p.approved_audience,
+                   p.approved_due_date, t.id AS task_id
               FROM task_proposals p
+              LEFT JOIN users ru ON ru.id = p.reviewed_by
+              LEFT JOIN care_plan_tasks t ON t.proposal_id = p.id
             """;
 
     private final JdbcClient jdbc;
@@ -224,6 +230,16 @@ public class JdbcExtractionStore implements ExtractionStore {
                 .list();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<TaskProposal> proposal(UUID caseId, UUID proposalId) {
+        return jdbc.sql(PROPOSAL_SELECT + " WHERE p.id = :id AND p.case_id = :case")
+                .param("id", proposalId)
+                .param("case", caseId)
+                .query(JdbcExtractionStore::proposal)
+                .optional();
+    }
+
     private ExtractionJob load(UUID jobId) {
         return jdbc.sql(JOB_SELECT + " WHERE j.id = :id")
                 .param("id", jobId)
@@ -271,7 +287,30 @@ public class JdbcExtractionStore implements ExtractionStore {
                 rs.getString("source_text_sha256"),
                 rs.getInt("span_start"),
                 rs.getInt("span_end"),
-                instant(rs.getTimestamp("created_at")));
+                instant(rs.getTimestamp("created_at")),
+                review(rs));
+    }
+
+    private static ProposalReview review(ResultSet rs) throws SQLException {
+        UUID reviewer = rs.getObject("reviewed_by", UUID.class);
+        if (reviewer == null) {
+            return null;
+        }
+        String approvedKind = rs.getString("approved_kind");
+        ProposalReview.ApprovedTask approved = approvedKind == null ? null : new ProposalReview.ApprovedTask(
+                TaskKind.parse(approvedKind).orElseThrow(),
+                rs.getString("approved_title"),
+                rs.getString("approved_instructions"),
+                TaskAudience.parse(rs.getString("approved_audience")).orElseThrow(),
+                rs.getDate("approved_due_date").toLocalDate(),
+                date(rs.getDate("proposed_due_date")));
+        return new ProposalReview(reviewer, rs.getString("reviewed_by_name"), instant(rs.getTimestamp("reviewed_at")),
+                rs.getString("decision_reason"), textArray(rs.getArray("edited_fields")),
+                rs.getObject("superseded_by_version", Integer.class), approved, rs.getObject("task_id", UUID.class));
+    }
+
+    private static LocalDate date(java.sql.Date date) {
+        return date == null ? null : date.toLocalDate();
     }
 
     private static Instant instant(Timestamp ts) {

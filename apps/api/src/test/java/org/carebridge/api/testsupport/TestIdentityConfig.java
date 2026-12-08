@@ -50,4 +50,10 @@ public class TestIdentityConfig {
     InMemoryExtractionStore extractionStore(InMemoryIdentityStore identities, Clock clock) {
         return new InMemoryExtractionStore(identities, clock);
     }
+
+    @Bean
+    InMemoryProposalReviewStore proposalReviewStore(InMemoryExtractionStore proposals, InMemoryCarePlanStore plans,
+            InMemoryDocumentStore documents, InMemoryIdentityStore identities, Clock clock) {
+        return new InMemoryProposalReviewStore(proposals, plans, documents, identities, clock);
+    }
 }

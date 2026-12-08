@@ -41,7 +41,6 @@ public class ExtractionService {
     public static final String QUEUE_FULL = "queue_full";
     public static final String INTERNAL_ERROR = "internal_error";
 
-    static final List<String> PROPOSAL_STATUSES = List.of("pending", "accepted", "edited", "rejected");
 
     private static final Logger log = LoggerFactory.getLogger(ExtractionService.class);
 
@@ -153,6 +152,11 @@ public class ExtractionService {
     public List<TaskProposal> proposals(CareBridgeUser user, UUID caseId, String status, UUID documentId) {
         DischargeCase found = caseFor(user, caseId, READ);
         return store.proposals(found.id(), status, documentId);
+    }
+
+    public TaskProposal proposal(CareBridgeUser user, UUID caseId, UUID proposalId) {
+        DischargeCase found = caseFor(user, caseId, READ);
+        return store.proposal(found.id(), proposalId).orElseThrow(ProposalNotFoundException::new);
     }
 
     /** Whether {@code user} could start a run on this case now. */

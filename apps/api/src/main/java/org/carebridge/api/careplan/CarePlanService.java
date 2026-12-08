@@ -370,7 +370,7 @@ public class CarePlanService {
         }
     }
 
-    private static String checkTitle(String raw, Map<String, String> problems) {
+    public static String checkTitle(String raw, Map<String, String> problems) {
         String title = raw == null ? "" : raw.strip().replaceAll("\\s+", " ");
         if (title.isEmpty()) {
             problems.put("title", "Enter a short title.");
@@ -383,7 +383,7 @@ public class CarePlanService {
     }
 
     /** Line breaks are kept (normalized to \n); other control characters are refused. */
-    private static String checkInstructions(String raw, Map<String, String> problems) {
+    public static String checkInstructions(String raw, Map<String, String> problems) {
         String text = raw == null ? "" : raw.replace("\r\n", "\n").replace('\r', '\n').strip();
         if (text.length() > MAX_INSTRUCTIONS) {
             problems.put("instructions", "Use at most " + MAX_INSTRUCTIONS + " characters.");
@@ -393,7 +393,7 @@ public class CarePlanService {
         return text;
     }
 
-    private static void checkDueDate(DischargeCase found, LocalDate dueDate, Map<String, String> problems) {
+    public static void checkDueDate(DischargeCase found, LocalDate dueDate, Map<String, String> problems) {
         if (dueDate == null) {
             problems.put("dueDate", "Enter a due date.");
         } else if (dueDate.isBefore(found.dischargeDate())) {

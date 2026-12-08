@@ -83,7 +83,7 @@ public class InMemoryExtractionStore implements ExtractionStore {
         for (SourceSpanValidator.ValidProposal p : accepted) {
             proposals.add(new TaskProposal(UUID.randomUUID(), j.caseId(), jobId, TaskProposal.PENDING, p.kind(),
                     p.title(), p.instructions(), p.audience(), p.dueInDays(), p.confidence(), j.documentId(),
-                    j.sourceVersion(), j.sourceTextSha256(), p.spanStart(), p.spanEnd(), at));
+                    j.sourceVersion(), j.sourceTextSha256(), p.spanStart(), p.spanEnd(), at, null));
         }
         ExtractionJob done = with(j, ExtractionStatus.SUCCEEDED, accepted.size(),
                 rejected.stream().map(SourceSpanValidator.Rejection::encoded).toList(), null, j.startedAt(), at);
@@ -128,6 +128,26 @@ public class InMemoryExtractionStore implements ExtractionStore {
                         .thenComparingInt(TaskProposal::spanStart)
                         .thenComparingInt(TaskProposal::spanEnd))
                 .toList();
+    }
+
+    @Override
+    public synchronized Optional<TaskProposal> proposal(UUID caseId, UUID proposalId) {
+        return proposals.stream().filter(p -> p.id().equals(proposalId) && p.caseId().equals(caseId)).findFirst();
+    }
+
+    /** Stores a decision; like the V8 trigger, only a pending proposal can be decided. */
+    public synchronized void decide(TaskProposal decided) {
+        for (int i = 0; i < proposals.size(); i++) {
+            TaskProposal current = proposals.get(i);
+            if (current.id().equals(decided.id())) {
+                if (!current.isPending() || decided.isPending()) {
+                    throw new IllegalStateException("a proposal is decided once (V8 trigger)");
+                }
+                proposals.set(i, decided);
+                return;
+            }
+        }
+        throw new IllegalStateException("unknown proposal");
     }
 
     private static ExtractionJob with(ExtractionJob j, ExtractionStatus status, int proposalCount,
