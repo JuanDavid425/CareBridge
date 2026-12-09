@@ -50,7 +50,8 @@ public class DemoSeedImporter {
     public record Result(int careUnits, int accounts, int memberships, int patients, int cases) {
     }
 
-    private record PortalLink(UUID userId, Role role, List<String> caseRefs) {
+    /** A portal account's links; {@code patientRef} is the synthetic patient a patient account stands for. */
+    private record PortalLink(UUID userId, Role role, String patientRef, List<String> caseRefs) {
     }
 
     public Result importFile(Path seedFile, String demoPassword) throws IOException {
@@ -123,6 +124,7 @@ public class DemoSeedImporter {
                                 display_name = EXCLUDED.display_name,
                                 role = EXCLUDED.role,
                                 password_hash = EXCLUDED.password_hash,
+                                patient_id = CASE WHEN EXCLUDED.role = 'patient' THEN users.patient_id END,
                                 active = true,
                                 updated_at = now()
                             RETURNING id
@@ -162,7 +164,13 @@ public class DemoSeedImporter {
             if (!role.isCareTeam()) {
                 List<String> caseRefs = new ArrayList<>();
                 user.path("linkedCaseIds").forEach(ref -> caseRefs.add(ref.asText()));
-                portalLinks.add(new PortalLink(userId, role, caseRefs));
+                String patientRef = user.path("patientId").asText(null);
+                if ((role == Role.PATIENT) != (patientRef != null)) {
+                    throw new IllegalArgumentException(user.path("handle").asText()
+                            + (role == Role.PATIENT ? " is a patient account without a patientId"
+                                    : " has a patientId but is not a patient account"));
+                }
+                portalLinks.add(new PortalLink(userId, role, patientRef, caseRefs));
             }
         }
 
@@ -180,6 +188,27 @@ public class DemoSeedImporter {
             patients++;
         }
 
+        // Unlink the seeded portal accounts before cases and patient mappings change underneath them
+        // (V9 refuses to remap a patient account or a case that still has patient links).
+        for (PortalLink link : portalLinks) {
+            jdbc.sql("DELETE FROM case_portal_links WHERE user_id = :userId")
+                    .param("userId", link.userId())
+                    .update();
+            if (link.patientRef() != null) {
+                int rows = jdbc.sql("""
+                                UPDATE users SET patient_id = p.id
+                                  FROM patients p
+                                 WHERE users.id = :userId AND p.reference = :ref
+                                """)
+                        .param("userId", link.userId())
+                        .param("ref", link.patientRef())
+                        .update();
+                if (rows != 1) {
+                    throw new IllegalArgumentException("unknown patient " + link.patientRef());
+                }
+            }
+        }
+
         LocalDate today = LocalDate.now(clock);
         int cases = 0;
         for (JsonNode seedCase : seed.path("cases")) {
@@ -188,9 +217,6 @@ public class DemoSeedImporter {
         }
 
         for (PortalLink link : portalLinks) {
-            jdbc.sql("DELETE FROM case_portal_links WHERE user_id = :userId")
-                    .param("userId", link.userId())
-                    .update();
             for (String caseRef : link.caseRefs()) {
                 int rows = jdbc.sql("""
                                 INSERT INTO case_portal_links (case_id, user_id, role)

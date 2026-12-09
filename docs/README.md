@@ -10,6 +10,7 @@
 | [documents/synthetic-notes.md](documents/synthetic-notes.md) | Allowed note formats, preview offsets, access, retention assumptions and sample notes |
 | [extraction/proposal-review.md](extraction/proposal-review.md) | Reviewer decisions on model-proposed tasks: states, edit diff, checks and stale proposals |
 | [careplan/approval-and-labels.md](careplan/approval-and-labels.md) | Care plan publication flow, screenshots, UX labels and error messages |
+| [portal/approved-tasks-api.md](portal/approved-tasks-api.md) | Patient-account mapping and the patient portal approved-tasks API |
 | [security/synthetic-data-policy.md](security/synthetic-data-policy.md) | Rules for synthetic-only data |
 | [security/no-real-phi.md](security/no-real-phi.md) | No-real-PHI notice |
 | [security/threat-model.md](security/threat-model.md) | Threat model for sign-in, roles and case access; demo-account audit |

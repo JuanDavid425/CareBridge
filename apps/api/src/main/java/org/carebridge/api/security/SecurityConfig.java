@@ -46,6 +46,8 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole(Role.ADMIN.name())
                         .requestMatchers("/api/v1/review-queue").hasRole(Role.REVIEWER.name())
+                        .requestMatchers("/api/v1/patient-portal/**")
+                                .hasAnyRole(Role.PATIENT.name(), Role.CAREGIVER.name())
                         .requestMatchers("/api/v1/me/units", "/api/v1/cases", "/api/v1/cases/**",
                                 "/api/v1/care-units/**")
                                 .hasAnyRole(Role.COORDINATOR.name(), Role.REVIEWER.name())

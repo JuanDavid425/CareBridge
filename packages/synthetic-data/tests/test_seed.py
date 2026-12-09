@@ -103,6 +103,18 @@ class CheckTest(unittest.TestCase):
         find(self.doc["users"], "DEMO-USR-101")["linkedCaseIds"].append("DEMO-CASE-001")
         self.assertRejected(self.doc, "more than one patient")
 
+    def test_patient_account_needs_its_patient(self):
+        del find(self.doc["users"], "DEMO-USR-101")["patientId"]
+        self.assertRejected(self.doc, "must name its patient")
+
+    def test_patient_account_linked_to_another_patients_case(self):
+        find(self.doc["users"], "DEMO-USR-103")["linkedCaseIds"] = ["DEMO-CASE-008"]
+        self.assertRejected(self.doc, "another patient's case")
+
+    def test_caregiver_has_no_patient_id(self):
+        find(self.doc["users"], "DEMO-USR-102")["patientId"] = "DEMO-PT-008"
+        self.assertRejected(self.doc, "only patient accounts have a patientId")
+
     def test_admin_cannot_be_in_unit(self):
         find(self.doc["users"], "DEMO-USR-005")["unitIds"] = ["DEMO-UNIT-01"]
         self.assertRejected(self.doc, "only coordinators and reviewers")
