@@ -111,6 +111,9 @@ docker compose up -d postgres redis
 rm -rf apps/api/var/documents   # uploaded notes, if the API ran outside Compose
 ```
 
+Restarting the API is not a reset: see the [runbook](operations/runbook.md#4-reset-to-the-seeded-state),
+which also has the end-to-end demo walkthrough (`scripts/demo_walkthrough.py`).
+
 `flyway clean` is disabled on purpose; recreating the volume is the reset. Reset the database and
 the document files together: rows without files fail their integrity check, and files without
 rows are never shown. Sample notes to upload again are in

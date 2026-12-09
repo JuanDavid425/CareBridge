@@ -11,6 +11,7 @@
 | [extraction/proposal-review.md](extraction/proposal-review.md) | Reviewer decisions on model-proposed tasks: states, edit diff, checks and stale proposals |
 | [careplan/approval-and-labels.md](careplan/approval-and-labels.md) | Care plan publication flow, screenshots, UX labels and error messages |
 | [portal/approved-tasks-api.md](portal/approved-tasks-api.md) | Patient-account mapping and the patient portal approved-tasks API |
+| [operations/runbook.md](operations/runbook.md) | Deployment, health checks, synthetic fixture reset and the end-to-end demo walkthrough |
 | [security/synthetic-data-policy.md](security/synthetic-data-policy.md) | Rules for synthetic-only data |
 | [security/no-real-phi.md](security/no-real-phi.md) | No-real-PHI notice |
 | [security/threat-model.md](security/threat-model.md) | Threat model for sign-in, roles and case access; demo-account audit |
@@ -21,4 +22,5 @@
 | [progress/week-02.md](progress/week-02.md) | Week 2 progress log |
 | [progress/week-03.md](progress/week-03.md) | Week 3 progress log |
 | [progress/week-04.md](progress/week-04.md) | Week 4 progress log |
+| [progress/week-06.md](progress/week-06.md) | Week 6 progress log and first end-to-end demo |
 | [../packages/synthetic-data/README.md](../packages/synthetic-data/README.md) | Synthetic seed data and demo accounts |
