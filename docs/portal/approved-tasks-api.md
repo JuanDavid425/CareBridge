@@ -45,3 +45,22 @@ administrators get the shared 403, anonymous callers 401. Sent with `Cache-Contr
 - `status` is the task's status when the plan was approved.
 - Left out on purpose: the case summary, patient record fields, source documents, proposals,
   origin/provenance details and account ids.
+
+## Web view: `/patient/tasks`
+
+`PatientTasksPage` (`apps/web/src/pages/portal/`) is the only screen a patient or caregiver
+account reaches. It calls this endpoint and nothing else, so drafts, proposals and source notes
+cannot be shown even by mistake.
+
+- A **demo warning** box ("Demo only — not a real care plan", with the API's `notice`) sits above
+  every stay, before any task, also while loading or after an error.
+- One card per linked stay: care unit, discharge and follow-up dates, coordinator, reference and
+  the approval date. Without a publication the card says the care team has not shared any steps yet.
+- Tasks are grouped by the browser's local date: Past the date, Today, In the next 7 days, Later,
+  Already done (`src/portal/view.ts`). Each task says who does it in the reader's terms ("For
+  you", "For the patient", "Your care team does this"), a plain kind tag, the due date with
+  "in N days", the instructions and the contact person. No codes, revisions or staff wording.
+- Mobile-first: one column with large text and wrapping long words; checked at 390 px wide.
+- `e2e/portal.spec.ts` publishes a plan for Case 008, adds a later draft, and checks that the
+  patient and caregiver see the published step only, behind the warning, without horizontal
+  scrolling; `case003.patient` sees only Case 003.

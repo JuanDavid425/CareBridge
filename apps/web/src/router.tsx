@@ -7,6 +7,7 @@ import { CaseDetailPage } from './pages/cases/CaseDetailPage';
 import { CaseListPage } from './pages/cases/CaseListPage';
 import { DocumentPage } from './pages/documents/DocumentPage';
 import { NotFound } from './pages/NotFound';
+import { PatientTasksPage } from './pages/portal/PatientTasksPage';
 import { ReviewQueuePage } from './pages/review/ReviewQueuePage';
 import { RoleMatrixPage } from './pages/RoleMatrixPage';
 import { SectionPage } from './pages/SectionPage';
@@ -46,15 +47,7 @@ export const router = createBrowserRouter([
     element: <RequireArea area="patient" />,
     children: [
       { index: true, element: <Navigate to="tasks" replace /> },
-      {
-        path: 'tasks',
-        element: (
-          <SectionPage
-            item={patient('/patient/tasks')}
-            emptyText="Your care team has not published any tasks yet."
-          />
-        ),
-      },
+      { path: 'tasks', element: <PatientTasksPage item={patient('/patient/tasks')} /> },
     ],
   },
   {
