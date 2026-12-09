@@ -152,7 +152,7 @@
     "method": "account-picker",
     "note": "Local and demo environments only. Pick a seeded account; no passwords are stored in fixtures."
   },
-  "fixtureVersion": 1,
+  "fixtureVersion": 2,
   "patients": [
     {
       "ageBand": "40-49",
@@ -292,6 +292,7 @@
       "linkedCaseIds": [
         "DEMO-CASE-008"
       ],
+      "patientId": "DEMO-PT-008",
       "role": "patient",
       "unitIds": []
     },
@@ -314,6 +315,7 @@
       "linkedCaseIds": [
         "DEMO-CASE-003"
       ],
+      "patientId": "DEMO-PT-003",
       "role": "patient",
       "unitIds": []
     }

@@ -123,5 +123,14 @@ def check(doc: dict) -> list[str]:
                     problems.append(f"{user['id']}: unknown linked case {case_id}")
         elif linked:
             problems.append(f"{user['id']}: only portal accounts have linked cases")
+        # A patient account maps to exactly one synthetic patient, whose cases it is linked to.
+        if user.get("role") == "patient":
+            patient_id = user.get("patientId")
+            if patient_id not in patients:
+                problems.append(f"{user['id']}: patient account must name its patient (patientId)")
+            elif any(c in cases and cases[c]["patientId"] != patient_id for c in linked):
+                problems.append(f"{user['id']}: patient account linked to another patient's case")
+        elif "patientId" in user:
+            problems.append(f"{user['id']}: only patient accounts have a patientId")
 
     return problems

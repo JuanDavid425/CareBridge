@@ -182,6 +182,59 @@ class IdentityStoreIT {
     }
 
     @Test
+    void patientAccountsMapToTheirOwnPatientAndOnlyItsCases() throws Exception {
+        importer.importFile(SEED, DEMO_PASSWORD);
+        importer.importFile(SEED, DEMO_PASSWORD);
+        String patientOf = "SELECT p.reference FROM users u JOIN patients p ON p.id = u.patient_id WHERE u.handle = :h";
+        assertThat(jdbc.sql(patientOf).param("h", "alvarez.patient").query(String.class).single())
+                .isEqualTo("DEMO-PT-008");
+        assertThat(jdbc.sql(patientOf).param("h", "case003.patient").query(String.class).single())
+                .isEqualTo("DEMO-PT-003");
+        assertThat(jdbc.sql(patientOf).param("h", "alvarez.caregiver").query(String.class).optional()).isEmpty();
+        assertThat(jdbc.sql("""
+                        SELECT c.reference FROM case_portal_links l
+                          JOIN users u ON u.id = l.user_id JOIN discharge_cases c ON c.id = l.case_id
+                         WHERE u.handle = 'alvarez.caregiver'
+                        """).query(String.class).list()).containsExactly("DEMO-CASE-008");
+
+        // A patient account cannot be linked to another patient's case …
+        assertThatThrownBy(() -> jdbc.sql("""
+                        INSERT INTO case_portal_links (case_id, user_id, role)
+                        SELECT c.id, u.id, 'patient' FROM discharge_cases c, users u
+                         WHERE c.reference = 'DEMO-CASE-003' AND u.handle = 'alvarez.patient'
+                        """).update())
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("own patient");
+        // … nor remapped, nor can its case move to another patient, while it is linked.
+        assertThatThrownBy(() -> jdbc.sql("""
+                        UPDATE users SET patient_id = (SELECT id FROM patients WHERE reference = 'DEMO-PT-003')
+                         WHERE handle = 'alvarez.patient'
+                        """).update())
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("unlink");
+        assertThatThrownBy(() -> jdbc.sql("""
+                        UPDATE discharge_cases SET patient_id = (SELECT id FROM patients WHERE reference = 'DEMO-PT-001')
+                         WHERE reference = 'DEMO-CASE-008'
+                        """).update())
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("unlink");
+        // Only patient accounts stand for a patient, and each patient has one account.
+        assertThatThrownBy(() -> jdbc.sql("""
+                        UPDATE users SET patient_id = (SELECT id FROM patients WHERE reference = 'DEMO-PT-008')
+                         WHERE handle = 'alvarez.caregiver'
+                        """).update())
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("users_patient_id_only_for_patients");
+        UUID second = insertUser("second.patient", "patient");
+        assertThatThrownBy(() -> jdbc.sql("""
+                        UPDATE users SET patient_id = (SELECT id FROM patients WHERE reference = 'DEMO-PT-008')
+                         WHERE id = :id
+                        """).param("id", second).update())
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("users_patient_id_key");
+    }
+
+    @Test
     void demoSeedRequiresAPasswordFromTheEnvironment() {
         assertThatThrownBy(() -> importer.importFile(SEED, ""))
                 .isInstanceOf(IllegalArgumentException.class)

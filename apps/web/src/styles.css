@@ -963,3 +963,121 @@ kbd {
 .review-queue__stale {
   border-color: #bf8700;
 }
+
+/* Patient portal: one column, large type and tap targets first; wider screens only add room. */
+.portal {
+  max-width: 44rem;
+  font-size: 1.05rem;
+}
+
+.portal-warning {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  background: #fff4d6;
+  border: 2px solid #b08800;
+  border-left-width: 0.5rem;
+  border-radius: 6px;
+}
+
+.portal-warning p {
+  margin: 0.25rem 0;
+}
+
+.portal-warning__title {
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.portal-case {
+  margin: 0 0 1.25rem;
+  padding: 1rem;
+  background: #fff;
+  border: 1px solid #d8dee4;
+  border-radius: 8px;
+}
+
+.portal-case h2 {
+  margin-top: 0;
+  font-size: 1.3rem;
+  overflow-wrap: anywhere;
+}
+
+.portal-case__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.5rem 1rem;
+  margin: 0 0 0.75rem;
+}
+
+.portal-case__facts dt {
+  font-size: 0.85rem;
+  color: #57606a;
+}
+
+.portal-case__facts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.portal-group h3 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.portal-tasks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.portal-task {
+  padding: 0.75rem 1rem;
+  border: 1px solid #d8dee4;
+  border-left: 0.35rem solid #0b5cad;
+  border-radius: 6px;
+  background: #fbfcfd;
+}
+
+.portal-task--done {
+  border-left-color: #8c959f;
+}
+
+.portal-task p {
+  margin: 0.3rem 0;
+  overflow-wrap: anywhere;
+}
+
+.portal-task__title {
+  margin: 0;
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.portal-task__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.portal-task__meta span {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: #eaeef2;
+  font-size: 0.9rem;
+}
+
+.portal-task__meta .portal-task__who {
+  background: #ddf4ff;
+  font-weight: 600;
+}
+
+.portal-task__due {
+  font-weight: 600;
+}
+
+.portal-task__instructions {
+  white-space: pre-line;
+}

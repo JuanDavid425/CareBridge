@@ -53,4 +53,7 @@ sign in with the local `CAREBRIDGE_DEMO_PASSWORD`. Accounts use the reserved
 - Each case's coordinator and reviewer have that role and belong to the case's unit.
 - Only coordinators and reviewers belong to units; portal accounts are linked to cases of a
   single patient.
+- Each patient account names the synthetic patient it stands for (`patientId`) and is linked only
+  to that patient's cases; caregivers have no `patientId`. The database enforces the same rule
+  (migration V9).
 - Every role has at least one demo account, and Case 008 exists.

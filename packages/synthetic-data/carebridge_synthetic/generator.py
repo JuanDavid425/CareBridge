@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import random
 
-FIXTURE_VERSION = 1
+FIXTURE_VERSION = 2
 DEFAULT_SEED = 20260105
 CASE_COUNT = 12
 EMAIL_DOMAIN = "demo.carebridge.invalid"
@@ -121,7 +121,7 @@ def generate(seed: int = DEFAULT_SEED) -> dict:
         ("DEMO-USR-103", "case003.patient", patients[2]["displayName"], "patient", 3),
     )
     for user_id, handle, name, role, case_number in portal:
-        users.append({
+        user = {
             "id": user_id,
             "handle": handle,
             "displayName": name,
@@ -129,7 +129,11 @@ def generate(seed: int = DEFAULT_SEED) -> dict:
             "unitIds": [],
             "email": _email(handle),
             "linkedCaseIds": [f"DEMO-CASE-{case_number:03d}"],
-        })
+        }
+        # A patient account is the synthetic patient themself; caregivers stay unmapped.
+        if role == "patient":
+            user["patientId"] = cases[case_number - 1]["patientId"]
+        users.append(user)
 
     return {
         "fixtureVersion": FIXTURE_VERSION,
