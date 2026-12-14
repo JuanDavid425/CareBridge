@@ -50,14 +50,34 @@ a partial explanation could leave out the step that matters.
 | Code | Meaning |
 |---|---|
 | `output:no_statements`, `output:too_many_statements` | Nothing usable, or more than 30 statements |
-| `text_missing`, `text_too_long`, `control_characters` | Empty, over 500 characters, line breaks or invisible format characters |
-| `link_not_allowed` | URLs, `www.`, e-mail addresses |
+| `text_missing`, `text_too_long`, `control_characters` | Empty, over 500 characters, line breaks (also U+2028/U+2029) or invisible format characters such as bidi overrides |
+| `link_not_allowed` | URLs, `www.`, e-mail addresses, bare domain names (`clinic-portal.example`, `carebridge.health`) |
 | `no_task_citation`, `unknown_task`, `unknown_resource`, `duplicate_citation` | Every statement cites at least one published task; ids must be from this publication and the snippets given |
+| `resource_not_for_task` | A snippet cited beside tasks it was not retrieved for (follow-up advice attached to a medicines task) |
 | `date_not_in_cited_task` | A `YYYY-MM-DD` that is not the due date of a task the statement cites |
 | `number_not_in_evidence` | Any other number not written in a cited task or snippet (doses, phone numbers, durations) |
 | `plan:task_not_covered` | A published task that no statement mentions |
 
+Links, dates and numbers are checked on the NFKC form of the statement: a full-width `３` is a 3,
+and digits of any script (`٤`, superscripts) are numbers that need evidence. Dates in any other
+format than `YYYY-MM-DD` (`09/03/2026`, `…T10:00`) split into numbers that are not in the evidence.
+
 Refusals are returned and logged as `<index>:<code>` only, never with model text.
+
+Known limit: numbers written as words ("three weeks", "twice a day") are not recognised. The
+reviewer reads every statement before a summary is accepted; that review is the check for them.
+
+### Stale plans
+
+| Situation | Result |
+|---|---|
+| Plan published again after a draft was written | The draft is listed with `stale: true`, accept → 409 `summary_stale`, reject still allowed |
+| Plan published again while the model is answering | Nothing stored, 409 `summary_stale`; asking again writes from the new publication |
+| A new draft of the new publication is accepted | The previous accepted summary becomes `superseded`; stale drafts stay drafts until rejected |
+| An accepted summary of an older publication | Stays `accepted` with `stale: true`; screens must not show it as current |
+
+Tests: `SummaryValidatorTest`, `SummaryClaimsTest` (unsupported claims and missing evidence),
+`PlanSummaryApiTest` (stale publications end to end), `PlanSummaryStoreIT` (PostgreSQL).
 
 ## Storage (V10)
 

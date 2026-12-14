@@ -1,6 +1,7 @@
 package org.carebridge.api.summary;
 
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -23,24 +24,34 @@ import org.carebridge.api.documents.ContentHashes;
  * <p>Refusal codes, as {@code <index>:<code>} per statement or {@code output:}/{@code plan:}:
  * <ul>
  *   <li>{@code output:no_statements}, {@code output:too_many_statements}</li>
- *   <li>{@code text_missing}, {@code text_too_long}, {@code control_characters},
- *       {@code link_not_allowed} (URLs, {@code www.}, e-mail addresses)</li>
+ *   <li>{@code text_missing}, {@code text_too_long}, {@code control_characters} (control, invisible
+ *       format and line/paragraph separator characters),
+ *       {@code link_not_allowed} (URLs, {@code www.}, e-mail addresses, bare domain names)</li>
  *   <li>{@code no_task_citation}, {@code unknown_task}, {@code unknown_resource},
  *       {@code duplicate_citation}</li>
+ *   <li>{@code resource_not_for_task}: a snippet cited beside tasks it was not retrieved for</li>
  *   <li>{@code date_not_in_cited_task}: a {@code YYYY-MM-DD} that is not a cited task's due date</li>
  *   <li>{@code number_not_in_evidence}: any other number not written in a cited task or snippet</li>
  *   <li>{@code plan:task_not_covered}: a published task no statement cites</li>
  * </ul>
+ *
+ * <p>Links, dates and numbers are checked on the NFKC form of the text, so full-width or
+ * compatibility characters ({@code ３}, {@code ｗｗｗ．}) count like their plain forms, and digits of
+ * any script count as numbers. Numbers written as words ("three") are not recognised; the reviewer
+ * reads every statement before a summary is accepted.
  */
 public final class SummaryValidator {
 
     public static final int MAX_STATEMENTS = 30;
     public static final int MAX_CHARS = 500;
 
-    private static final Pattern DATE = Pattern.compile("\\b\\d{4}-\\d{2}-\\d{2}\\b");
-    private static final Pattern NUMBER = Pattern.compile("\\d+(?:[.,]\\d+)?");
+    private static final Pattern DATE = Pattern.compile("\\b\\d{4}-\\d{2}-\\d{2}\\b",
+            Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Pattern NUMBER = Pattern.compile("\\d+(?:[.,]\\d+)?", Pattern.UNICODE_CHARACTER_CLASS);
     private static final Pattern LINK = Pattern.compile(
-            "(?i)(?:[a-z][a-z0-9+.-]*://|\\bwww\\.|[\\w.+-]+@[\\w-]+\\.[\\w.]+|\\bmailto:)");
+            "(?i)(?:[a-z][a-z0-9+.-]*://|\\bwww\\.|[\\w.+-]+@[\\w-]+\\.[\\w.]+|\\bmailto:"
+                    + "|\\b[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.(?:com|org|net|info|io|co|app|dev|health|care|clinic"
+                    + "|gov|edu|uk|us|es|de|fr|invalid|example|test)\\b)");
 
     private SummaryValidator() {
     }
@@ -69,8 +80,8 @@ public final class SummaryValidator {
         }
         Map<String, PublishedTask> byId = tasks.stream()
                 .collect(Collectors.toMap(t -> t.taskId().toString(), Function.identity()));
-        Map<String, EducationSnippet> snippets = retrieved.stream()
-                .collect(Collectors.toMap(r -> r.snippet().ref(), SnippetRetriever.Retrieved::snippet));
+        Map<String, SnippetRetriever.Retrieved> snippets = retrieved.stream()
+                .collect(Collectors.toMap(r -> r.snippet().ref(), Function.identity()));
         Set<String> covered = new HashSet<>();
         List<SummaryStatement> statements = new ArrayList<>();
         int index = 0;
@@ -84,10 +95,11 @@ public final class SummaryValidator {
             } else if (text.length() > MAX_CHARS) {
                 codes.add("text_too_long");
             }
-            if (text.codePoints().anyMatch(c -> Character.isISOControl(c) || Character.getType(c) == Character.FORMAT)) {
+            if (text.codePoints().anyMatch(SummaryValidator::hiddenOrBreaking)) {
                 codes.add("control_characters");
             }
-            if (LINK.matcher(text).find()) {
+            String plain = Normalizer.normalize(text, Normalizer.Form.NFKC);
+            if (LINK.matcher(plain).find()) {
                 codes.add("link_not_allowed");
             }
             if (taskIds.isEmpty()) {
@@ -108,15 +120,18 @@ public final class SummaryValidator {
             }
             List<EducationSnippet> usedSnippets = new ArrayList<>();
             for (String ref : resourceIds) {
-                EducationSnippet snippet = ref == null ? null : snippets.get(ref);
+                SnippetRetriever.Retrieved snippet = ref == null ? null : snippets.get(ref);
                 if (snippet == null) {
                     codes.add("unknown_resource");
-                } else {
-                    usedSnippets.add(snippet);
+                    continue;
+                }
+                usedSnippets.add(snippet.snippet());
+                if (cited.stream().noneMatch(t -> snippet.taskIds().contains(t.taskId()))) {
+                    codes.add("resource_not_for_task");
                 }
             }
             if (!codes.contains("unknown_task")) {
-                checkNumbers(text, cited, usedSnippets, codes);
+                checkNumbers(plain, cited, usedSnippets, codes);
             }
             if (codes.isEmpty()) {
                 covered.addAll(taskIds);
@@ -132,6 +147,12 @@ public final class SummaryValidator {
             refusals.add("plan:task_not_covered");
         }
         return refusals.isEmpty() ? new Result(statements, List.of()) : new Result(List.of(), refusals);
+    }
+
+    private static boolean hiddenOrBreaking(int c) {
+        int type = Character.getType(c);
+        return Character.isISOControl(c) || type == Character.FORMAT || type == Character.LINE_SEPARATOR
+                || type == Character.PARAGRAPH_SEPARATOR;
     }
 
     private static void checkNumbers(String text, List<PublishedTask> cited, List<EducationSnippet> snippets,
@@ -152,7 +173,7 @@ public final class SummaryValidator {
         cited.forEach(t -> evidence.append(t.title()).append('\n').append(t.instructions()).append('\n'));
         snippets.forEach(s -> evidence.append(s.title()).append('\n').append(s.text()).append('\n'));
         Set<String> allowed = new HashSet<>();
-        Matcher inEvidence = NUMBER.matcher(evidence);
+        Matcher inEvidence = NUMBER.matcher(Normalizer.normalize(evidence, Normalizer.Form.NFKC));
         while (inEvidence.find()) {
             allowed.add(inEvidence.group());
         }

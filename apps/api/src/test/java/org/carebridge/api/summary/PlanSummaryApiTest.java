@@ -299,6 +299,90 @@ class PlanSummaryApiTest {
     }
 
     @Test
+    void aDraftOfAnOlderPublicationStaysBesideTheNewOneUntilRejected() throws Exception {
+        MockHttpSession maya = signIn("maya.coordinator");
+        MockHttpSession okafor = signIn("okafor.reviewer");
+        List<JsonNode> tasks = publishedPlan(maya, okafor);
+        JsonNode old = json.readTree(generate(maya).andReturn().getResponse().getContentAsString()).get("summary");
+        moveCase(okafor, "active");
+        mvc.perform(patch(PLAN_008 + "/tasks/" + tasks.get(0).get("id").asText()).with(csrf()).session(maya)
+                        .header(HttpHeaders.IF_MATCH, "\"v1\"").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dueDate\": \"%s\"}".formatted(DISCHARGE_008.plusDays(9))))
+                .andExpect(status().isOk());
+        publish(okafor);
+
+        // The old draft is not reused for the new publication: a new one is written from version 2.
+        JsonNode fresh = json.readTree(generate(maya).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.summary.publicationVersion").value(2))
+                .andExpect(jsonPath("$.summary.statements[1].text")
+                        .value("You: Book follow-up visit by " + DISCHARGE_008.plusDays(9) + "."))
+                .andReturn().getResponse().getContentAsString()).get("summary");
+        org.assertj.core.api.Assertions.assertThat(fresh.get("contentSha256").asText())
+                .isNotEqualTo(old.get("contentSha256").asText());
+        mvc.perform(get(SUMMARIES).session(okafor))
+                .andExpect(jsonPath("$.items", hasSize(2)))
+                .andExpect(jsonPath("$.items[?(@.id == '%s')].stale".formatted(old.get("id").asText())).value(true))
+                .andExpect(jsonPath("$.items[?(@.id == '%s')].stale".formatted(fresh.get("id").asText()))
+                        .value(false));
+
+        decide(okafor, old.get("id").asText(), accept(old.get("contentSha256").asText()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("summary_stale"));
+        decide(okafor, fresh.get("id").asText(), accept(fresh.get("contentSha256").asText()))
+                .andExpect(status().isOk());
+        // Accepting the new summary does not decide the stale draft for the reviewer.
+        mvc.perform(get(SUMMARIES + "/" + old.get("id").asText()).session(okafor))
+                .andExpect(jsonPath("$.status").value("draft"))
+                .andExpect(jsonPath("$.stale").value(true));
+        decide(okafor, old.get("id").asText(), accept(old.get("contentSha256").asText()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("summary_stale"));
+    }
+
+    @Test
+    void aSummaryWrittenWhileThePlanIsPublishedAgainIsNotStored() throws Exception {
+        MockHttpSession maya = signIn("maya.coordinator");
+        MockHttpSession okafor = signIn("okafor.reviewer");
+        publishedPlan(maya, okafor);
+        UUID caseId = TestCases.CASE_008.caseId();
+        SCRIPT.set(r -> {
+            // The reviewer publishes again while the model is still answering about version 1.
+            plans.publish(caseId, InMemoryIdentityStore.idOf("okafor.reviewer"), p -> r.tasks());
+            return new MockSummaryProvider().summarize(r);
+        });
+        generate(maya).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("summary_stale"));
+        mvc.perform(get(SUMMARIES).session(maya)).andExpect(jsonPath("$.items", hasSize(0)));
+
+        SCRIPT.set(null);
+        generate(maya).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.summary.publicationVersion").value(2))
+                .andExpect(jsonPath("$.summary.stale").value(false));
+    }
+
+    @Test
+    void anAnswerThatLeavesOutAPublishedTaskIsRefusedWhole() throws Exception {
+        MockHttpSession maya = signIn("maya.coordinator");
+        MockHttpSession okafor = signIn("okafor.reviewer");
+        List<JsonNode> tasks = publishedPlan(maya, okafor);
+        String visit = tasks.get(0).get("id").asText();
+        String meds = tasks.get(1).get("id").asText();
+        SCRIPT.set(r -> new SummaryOutput(List.of(
+                new SummaryOutput.Statement("You: Book follow-up visit.", List.of(visit), List.of()))));
+        generate(maya).andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.error.fields.refusals").value("plan:task_not_covered"));
+        // Wound-care advice was never retrieved for this plan; follow-up advice was not retrieved for medicines.
+        SCRIPT.set(r -> new SummaryOutput(List.of(
+                new SummaryOutput.Statement("You: Book follow-up visit.", List.of(visit), List.of()),
+                new SummaryOutput.Statement("Keep the dressing clean.", List.of(meds), List.of("EDU-WOUND-CARE@1")),
+                new SummaryOutput.Statement("Bring your discharge letter.", List.of(meds),
+                        List.of("EDU-FOLLOWUP-VISIT@1")))));
+        generate(maya).andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.error.fields.refusals").value("1:unknown_resource,2:resource_not_for_task"));
+        mvc.perform(get(SUMMARIES).session(maya)).andExpect(jsonPath("$.items", hasSize(0)));
+    }
+
+    @Test
     void rejectNeedsAReasonAndADecision() throws Exception {
         MockHttpSession maya = signIn("maya.coordinator");
         MockHttpSession okafor = signIn("okafor.reviewer");
