@@ -61,7 +61,7 @@ class RoleMatrixDocTest {
     @Test
     void documentedMatrixMatchesTheMigration() throws IOException {
         Set<String> migration = migrationRows();
-        assertThat(migration).hasSize(19).contains("coordinator case.update unit", "reviewer document.read unit");
+        assertThat(migration).hasSize(21).contains("coordinator case.update unit", "reviewer summary.review unit");
         assertThat(documentedRows()).isEqualTo(migration);
     }
 }

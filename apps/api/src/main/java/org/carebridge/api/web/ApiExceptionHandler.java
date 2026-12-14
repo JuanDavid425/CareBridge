@@ -21,6 +21,9 @@ import org.carebridge.api.documents.DocumentRejectedException;
 import org.carebridge.api.documents.StaleDocumentVersionException;
 import org.carebridge.api.extraction.ExtractionJobNotFoundException;
 import org.carebridge.api.extraction.ProposalNotFoundException;
+import org.carebridge.api.summary.SummaryNotFoundException;
+import org.carebridge.api.summary.SummaryOutputInvalidException;
+import org.carebridge.api.summary.SummaryProviderException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -207,5 +210,30 @@ public class ApiExceptionHandler {
     ResponseEntity<ApiError> notPublishable(PlanNotPublishableException ex, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError(new ApiError.Body(ex.code(),
                 ex.getMessage(), RequestIdFilter.of(request), new TreeMap<>(ex.fields()))));
+    }
+
+    // ---- plan summaries ------------------------------------------------------------------------
+
+    @ExceptionHandler(SummaryNotFoundException.class)
+    ResponseEntity<ApiError> summaryNotFound(HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiError.of("not_found", "That summary does not exist.", RequestIdFilter.of(request)));
+    }
+
+    /** The refusal codes name statement positions and rules only, never model text. */
+    @ExceptionHandler(SummaryOutputInvalidException.class)
+    ResponseEntity<ApiError> summaryInvalid(SummaryOutputInvalidException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(new ApiError(new ApiError.Body(
+                "summary_output_invalid",
+                "The model's summary was not grounded in the published plan, so nothing was saved. Try again or "
+                        + "explain the plan yourself.",
+                RequestIdFilter.of(request), Map.of("refusals", String.join(",", ex.refusals())))));
+    }
+
+    @ExceptionHandler(SummaryProviderException.class)
+    ResponseEntity<ApiError> summaryProvider(SummaryProviderException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(ApiError.of(ex.code(), "The summary model is not available right now. Try again later.",
+                        RequestIdFilter.of(request)));
     }
 }

@@ -38,5 +38,8 @@ carebridge:
     store: memory
     # Jobs run before the start request returns, so API tests see the finished run.
     executor: inline
+  summaries:
+    # testsupport.InMemoryPlanSummaryStore; JdbcPlanSummaryStore is covered by PlanSummaryStoreIT.
+    store: memory
   demo:
     enabled: false

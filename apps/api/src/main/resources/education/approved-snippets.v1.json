@@ -1,0 +1,102 @@
+{
+  "version": "education-library.v1",
+  "notice": "SYNTHETIC demo content written for CareBridge. Not medical advice and not reviewed by real clinicians.",
+  "snippets": [
+    {
+      "id": "EDU-FOLLOWUP-VISIT",
+      "version": 1,
+      "status": "approved",
+      "title": "Getting ready for a follow-up visit",
+      "taskKinds": ["follow_up_appointment"],
+      "keywords": ["follow-up", "visit", "clinic", "appointment", "outpatient", "book"],
+      "general": true,
+      "text": "Bring your discharge letter and a list of questions to the visit. If you cannot make the date, call the clinic to move it.",
+      "reviewedBy": "DEMO educator panel (fictional)",
+      "reviewedOn": "2026-11-30"
+    },
+    {
+      "id": "EDU-MED-LIST",
+      "version": 2,
+      "status": "approved",
+      "title": "Keeping one up-to-date medicine list",
+      "taskKinds": ["medication_review"],
+      "keywords": ["medication", "medicine", "tablet", "dose", "prescription", "pharmacist", "review", "list"],
+      "general": true,
+      "text": "Keep one written list of every medicine you take and bring it to each review. Do not stop or change a medicine unless your care team tells you to.",
+      "reviewedBy": "DEMO educator panel (fictional)",
+      "reviewedOn": "2026-11-30"
+    },
+    {
+      "id": "EDU-MED-LIST-OLD",
+      "version": 1,
+      "status": "retired",
+      "title": "Medicine list (replaced by EDU-MED-LIST)",
+      "taskKinds": ["medication_review"],
+      "keywords": ["medication", "medicine", "list"],
+      "general": false,
+      "text": "Superseded wording kept for traceability; never retrieved.",
+      "reviewedBy": "DEMO educator panel (fictional)",
+      "reviewedOn": "2026-10-01"
+    },
+    {
+      "id": "EDU-WOUND-CARE",
+      "version": 1,
+      "status": "approved",
+      "title": "Looking after a wound at home",
+      "taskKinds": ["home_care"],
+      "keywords": ["wound", "dressing", "district", "nurse", "stitches", "incision"],
+      "general": false,
+      "text": "Keep the dressing clean and dry until the nurse changes it. Tell your care team if the wound becomes more red, painful or starts to leak.",
+      "reviewedBy": "DEMO educator panel (fictional)",
+      "reviewedOn": "2026-11-30"
+    },
+    {
+      "id": "EDU-HOME-VISIT",
+      "version": 1,
+      "status": "approved",
+      "title": "What happens at a home visit",
+      "taskKinds": ["home_care"],
+      "keywords": ["home", "visit", "care", "carer", "support"],
+      "general": true,
+      "text": "Someone from the care team will come to your home at the agreed time. Make sure someone can open the door and keep your discharge papers nearby.",
+      "reviewedBy": "DEMO educator panel (fictional)",
+      "reviewedOn": "2026-11-30"
+    },
+    {
+      "id": "EDU-WALKING-AID",
+      "version": 1,
+      "status": "approved",
+      "title": "Using a walking aid safely",
+      "taskKinds": ["equipment"],
+      "keywords": ["walking", "frame", "walker", "stick", "crutches", "mobility"],
+      "general": false,
+      "text": "Keep the walking aid within reach and clear loose rugs from the floor. Ask the team to check the height if it feels uncomfortable.",
+      "reviewedBy": "DEMO educator panel (fictional)",
+      "reviewedOn": "2026-11-30"
+    },
+    {
+      "id": "EDU-EQUIPMENT-DELIVERY",
+      "version": 1,
+      "status": "approved",
+      "title": "When equipment is delivered",
+      "taskKinds": ["equipment"],
+      "keywords": ["equipment", "delivery", "commode", "rail", "wheelchair", "chair"],
+      "general": true,
+      "text": "Check that the equipment you receive matches what the team ordered, and keep the delivery note. Call the number on the note if something is missing.",
+      "reviewedBy": "DEMO educator panel (fictional)",
+      "reviewedOn": "2026-11-30"
+    },
+    {
+      "id": "EDU-ASK-QUESTIONS",
+      "version": 1,
+      "status": "approved",
+      "title": "Asking questions about your care",
+      "taskKinds": ["education"],
+      "keywords": ["teach", "explain", "leaflet", "learn", "question", "questions", "education", "show"],
+      "general": true,
+      "text": "Write down anything you are unsure about and ask your care team. It helps to repeat back what you were told in your own words.",
+      "reviewedBy": "DEMO educator panel (fictional)",
+      "reviewedOn": "2026-11-30"
+    }
+  ]
+}
