@@ -90,7 +90,7 @@ flowchart LR
 | Week 4 | **Care plans & assignments** — Add plan tasks, assignments and approval entities, add transactional plan publishing with reviewer guard | ✅ Done |
 | Week 5 | **AI extraction & reviewer workbench** — Add structured extraction contract with mock provider, add proposal review state machine with edit diffs, add reviewer queue with source highlights | ✅ Done |
 | Week 6 | **Patient portal & staging** — Link patient-demo accounts to published cases, add mobile-first patient task view with demo warning | ✅ Done |
-| Week 7 | **Approved-plan summaries & interoperability** — Add versioned summaries generated from approved plans, add synthetic FHIR Patient, Encounter and Task mapping, add coordinator reporting dashboard and export | Planned |
+| Week 7 | **Approved-plan summaries & interoperability** — Add versioned summaries generated from approved plans, add synthetic FHIR Patient, Encounter and Task mapping, add coordinator reporting dashboard and export | ✅ Done |
 | Week 8 | **Security, resilience & release** — Audit team and case authorization end to end, add access abuse tests and dependency scans, freeze v1 acceptance scope and write release notes, ship synthetic-only demo with mock model | Planned |
 
 ## Getting started

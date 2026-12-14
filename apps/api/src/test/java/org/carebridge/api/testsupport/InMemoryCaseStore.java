@@ -94,6 +94,11 @@ public class InMemoryCaseStore implements CaseStore {
         throw new IllegalArgumentException("unknown test unit");
     }
 
+    /** Every case, for other in-memory stores that join on cases. */
+    public synchronized List<DischargeCase> all() {
+        return List.copyOf(cases.values());
+    }
+
     @Override
     public synchronized Optional<DischargeCase> findById(UUID id) {
         return Optional.ofNullable(cases.get(id));

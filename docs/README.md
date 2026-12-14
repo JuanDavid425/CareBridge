@@ -11,6 +11,8 @@
 | [extraction/proposal-review.md](extraction/proposal-review.md) | Reviewer decisions on model-proposed tasks: states, edit diff, checks and stale proposals |
 | [careplan/approval-and-labels.md](careplan/approval-and-labels.md) | Care plan publication flow, screenshots, UX labels and error messages |
 | [portal/approved-tasks-api.md](portal/approved-tasks-api.md) | Patient-account mapping and the patient portal approved-tasks API |
+| [interop/fhir-mapping.md](interop/fhir-mapping.md) | Limited synthetic FHIR R4 mapping: supported versions, field table, refused resources and codes |
+| [reports/follow-up-report.md](reports/follow-up-report.md) | Coordinator follow-up report: overdue and unassigned tasks, scope, API, formula-safe CSV export and dashboard |
 | [operations/runbook.md](operations/runbook.md) | Deployment, health checks, synthetic fixture reset and the end-to-end demo walkthrough |
 | [security/synthetic-data-policy.md](security/synthetic-data-policy.md) | Rules for synthetic-only data |
 | [security/no-real-phi.md](security/no-real-phi.md) | No-real-PHI notice |

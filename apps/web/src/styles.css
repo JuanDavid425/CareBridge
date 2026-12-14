@@ -1081,3 +1081,44 @@ kbd {
 .portal-task__instructions {
   white-space: pre-line;
 }
+
+/* Follow-up report */
+.report-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.report-tabs__tab {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid #8c959f;
+  border-radius: 999px;
+  background: #fff;
+  color: #24292f;
+  cursor: pointer;
+}
+
+.report-tabs__tab--current {
+  border-color: #0b5394;
+  background: #0b5394;
+  color: #fff;
+  font-weight: 600;
+}
+
+.report-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Task titles and assignee names can be long single words; never widen the page for them. */
+.report-table td {
+  overflow-wrap: break-word;
+}
+
+.report-table__value {
+  flex: 1 1 auto;
+  min-width: 0;
+}
