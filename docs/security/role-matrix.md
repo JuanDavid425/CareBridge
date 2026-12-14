@@ -27,12 +27,14 @@ migration disagree.
 | coordinator | task.edit | unit |
 | coordinator | task.assign | unit |
 | coordinator | summary.request | unit |
+| coordinator | report.read | unit |
 | coordinator | audit.read | unit |
 | reviewer | case.read | unit |
 | reviewer | document.read | unit |
 | reviewer | proposal.review | unit |
 | reviewer | plan.publish | unit |
 | reviewer | summary.review | unit |
+| reviewer | report.read | unit |
 | reviewer | audit.read | unit |
 | patient | plan.read_published | own_case |
 | caregiver | plan.read_published | own_case |
@@ -71,6 +73,7 @@ What is deliberately missing:
 | `POST …/plan/summaries` | `summary.request` on that case; only the latest publication is summarized (409 `plan_not_published`, `plan_too_large`, `summary_stale`, `case_closed`); the model sees the publication snapshot and reviewed snippets only, and an answer that fails citation checks is not stored (502 `summary_output_invalid`) | 403 `forbidden` |
 | `GET …/plan/summaries`, `GET …/plan/summaries/{summaryId}` | `case.read` on that case; each summary says whether the plan was published again since (`stale`) | 403 `forbidden` (404 `not_found` for unknown summaries) |
 | `POST …/plan/summaries/{summaryId}/decision` | `summary.review` on that case and the reviewer role (the summaries table repeats it with a foreign key to `users (id, role)`); body names the `contentSha256` read (409 `summary_mismatch`, `summary_decided`, `summary_stale` for accepts, `case_closed`) | 403 `forbidden` |
+| `GET /api/v1/reports/tasks`, `GET /api/v1/reports/tasks/export` | `report.read`; rows and counts come only from open tasks of cases in the user's units whose care team includes them (the case list's rule, applied in the query); other roles are refused rather than shown an empty report; the CSV is spreadsheet-safe and not cached | 403 `forbidden` (400 `invalid_parameter` for an unknown kind, limit or cursor) |
 | `POST /api/v1/cases`, `GET /api/v1/care-units/{id}/reviewers` | `case.create` with an active membership in that unit | 403 `forbidden` |
 | State-changing request without a matching `X-XSRF-TOKEN` header | CSRF | 403 `csrf_token_invalid` |
 

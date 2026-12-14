@@ -27,6 +27,12 @@ export const navigation: Record<Area, NavItem[]> = {
       permission: 'proposal.review',
     },
     {
+      path: '/staff/reports',
+      label: 'Follow-up report',
+      description: 'Open tasks in your cases that are overdue or have nobody assigned, with a CSV export.',
+      permission: 'report.read',
+    },
+    {
       path: '/staff/plans',
       label: 'Care plans',
       description: 'Task owners, due dates and publish status.',

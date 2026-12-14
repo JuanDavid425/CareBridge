@@ -49,7 +49,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/patient-portal/**")
                                 .hasAnyRole(Role.PATIENT.name(), Role.CAREGIVER.name())
                         .requestMatchers("/api/v1/me/units", "/api/v1/cases", "/api/v1/cases/**",
-                                "/api/v1/care-units/**")
+                                "/api/v1/care-units/**", "/api/v1/reports/**")
                                 .hasAnyRole(Role.COORDINATOR.name(), Role.REVIEWER.name())
                         .anyRequest().authenticated())
                 .csrf(csrf -> csrf

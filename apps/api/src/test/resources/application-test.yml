@@ -41,5 +41,8 @@ carebridge:
   summaries:
     # testsupport.InMemoryPlanSummaryStore; JdbcPlanSummaryStore is covered by PlanSummaryStoreIT.
     store: memory
+  reports:
+    # testsupport.InMemoryTaskReportStore; JdbcTaskReportStore is covered by TaskReportStoreIT.
+    store: memory
   demo:
     enabled: false

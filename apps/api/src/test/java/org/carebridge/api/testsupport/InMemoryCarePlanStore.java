@@ -47,6 +47,11 @@ public class InMemoryCarePlanStore implements CarePlanStore {
         proposalIds.clear();
     }
 
+    /** Every task of every plan, for the in-memory task report. */
+    public synchronized List<CarePlanTask> allTasks() {
+        return List.copyOf(tasks.values());
+    }
+
     @Override
     public synchronized CarePlan plan(UUID caseId) {
         CarePlan plan = plans.get(caseId);
