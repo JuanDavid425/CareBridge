@@ -5,6 +5,12 @@ Each entry is one branch merged with `--no-ff`, followed by the commits it broug
 
 ## 1.0.0-rc.1
 
+- **test/security-review-and-release** (2026-12-16, 34efe40)
+  - test(security): audit team and case authorization surfaces end to end
+  - test(security): run penetration-style access tests and SQL/container dependency checks
+  - chore(release): freeze v1 acceptance scope and prepare release notes
+  - chore(release): deploy HTTPS public demo with synthetic-only warning and model mock by default
+
 - **feat/plan-summaries-and-interop** (2026-12-14, e1b3ffe)
   - feat(summary): create versioned approved-plan summary schema and resource evidence references
   - test(summary): test unsupported summary claims missing evidence and stale plan invalidation
