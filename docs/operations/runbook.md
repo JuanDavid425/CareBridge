@@ -4,17 +4,17 @@ How to run CareBridge as a shared demo, check it is healthy, reset it to the see
 run the end-to-end walkthrough. Read the [no-real-PHI notice](../security/no-real-phi.md) first:
 every environment holds synthetic data only, including staging.
 
-**Status:** there is no hosted staging environment yet. Everything below has been run on a single
-machine (API jar + PostgreSQL 17 + the built web app, see [week 6](../progress/week-06.md)); the
-container steps follow `compose.yaml` and `apps/api/Dockerfile` but have not been run on a
-hosted platform.
+**Status:** the hosted public demo (Render, HTTPS, mock model) is described in
+[public-demo.md](public-demo.md): images, Terraform, startup guard and the outside-in smoke check.
+Everything below has been run on a single machine (API jar + PostgreSQL 17 + the built web app,
+see [week 6](../progress/week-06.md)); nothing has been applied to a hosted account yet.
 
 ## 1. What gets deployed
 
 | Part | Artifact | Notes |
 |---|---|---|
 | API | `apps/api/Dockerfile` (`carebridge-api` jar on Temurin 21 JRE, user `carebridge`, port 8080) | Applies Flyway migrations on startup; forward-only, `flyway clean` disabled |
-| Web | `pnpm --filter @carebridge/web build` → `apps/web/dist` (static files) | Must be served from the **same origin** as `/api` (session cookie is `SameSite=Lax`, CSRF token cookie read by the app) |
+| Web | `apps/web/Dockerfile` (nginx-unprivileged serving `apps/web/dist`, config in `apps/web/deploy/`) | Must be served from the **same origin** as `/api` (session cookie is `SameSite=Lax`, CSRF token cookie read by the app) |
 | Database | PostgreSQL 17 with pgvector (`pgvector/pgvector:0.8.0-pg17` in Compose) | One database per environment |
 | Redis | Redis 7 | Part of the readiness check |
 | Note storage | Directory at `CAREBRIDGE_DOCUMENT_DIR` (`/data/documents` in the image), mode 700 | Content-addressed files, one per note version; keep it with the database |
@@ -32,6 +32,7 @@ routes such as `/patient/tasks`). Serve over HTTPS only.
 | `CAREBRIDGE_DB_PASSWORD` | generated per environment | **yes** |
 | `CAREBRIDGE_REDIS_HOST`, `CAREBRIDGE_REDIS_PORT` | the environment's Redis | no |
 | `CAREBRIDGE_SECURE_COOKIES` | `true` (HTTPS) | no |
+| `CAREBRIDGE_FORWARD_HEADERS` | `native` (behind the TLS-terminating proxy) | no |
 | `AI_PROVIDER` | `mock` — the only provider today (see below) | no |
 | `CAREBRIDGE_DEMO_SEED` | `true` | no |
 | `CAREBRIDGE_DEMO_SEED_FILE` | `/app/seed/demo-seed.json` (mounted read-only from `packages/synthetic-data/seed/`) | no |
@@ -41,6 +42,9 @@ routes such as `/patient/tasks`). Serve over HTTPS only.
 - Keep secrets in the platform's secret store, never in `.env` files in the repository;
   `python3 scripts/check_secrets.py .` runs in CI and fails on committed credentials.
 - The API refuses to seed with an empty demo password or one starting with `change-me`.
+- With `CAREBRIDGE_ENV` = `staging` or `demo` the API refuses to start without secure cookies,
+  `native` forwarded headers, TLS to a remote database and a demo password of 16+ characters (and,
+  for `demo`, the mock model); the codes are listed in [public-demo.md](public-demo.md#startup-guard).
 - `AI_PROVIDER` other than `mock` stops startup ("required a bean of type
   `ExtractionProvider`"): no hosted or local model is wired in yet, so a typo cannot silently
   send notes anywhere.
@@ -123,6 +127,7 @@ Publish revision N → Approve and activate. Finally sign in as `alvarez.patient
 
 ## 6. Before calling an environment ready
 
+- [ ] `python3 scripts/demo_smoke.py --url https://<host>` passes (with `CAREBRIDGE_DEMO_PASSWORD`).
 - [ ] Readiness `UP`, `system/info` shows `SYNTHETIC_ONLY` and `mock`.
 - [ ] Session cookie has `Secure` (HTTPS) and the app loads from the same origin as `/api`.
 - [ ] The walkthrough passes on a fresh reset.

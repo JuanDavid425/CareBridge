@@ -34,6 +34,7 @@ or **v1.1** (not in this release).
 | A11 | Hostile input on every route answers a 4xx envelope without echo; dependencies are scanned | met | `apps/api/src/test/java/org/carebridge/api/security/PenetrationStyleTest.java`, `docs/security/penetration-tests.md` |
 | A12 | The Case 008 walkthrough runs end to end through the API, with a manual fallback | met | `scripts/demo_walkthrough.py`, `docs/operations/runbook.md` |
 | A13 | Proposal quality is measured on 40 annotated synthetic notes and reported as numbers | v1.1 | `docs/extraction/proposal-review.md` |
+| A14 | The public demo runs over HTTPS with the mock model, says synthetic-only on every response and refuses unsafe hosted settings at startup | partial — configured and checked on one machine, not applied to a hosted account | `apps/api/src/test/java/org/carebridge/api/config/DeploymentChecksTest.java`, `scripts/demo_smoke.py`, `infra/public-demo/tests/public_demo.tftest.hcl`, `docs/operations/public-demo.md` |
 <!-- acceptance:end -->
 
 ## Frozen API
@@ -95,6 +96,9 @@ Latest migration: `V11__task_report.sql`
 
 ## Behaviour changes in this release candidate
 
+- A hosted API (`CAREBRIDGE_ENV` = `staging` or `demo`) refuses to start without secure cookies,
+  `CAREBRIDGE_FORWARD_HEADERS=native`, TLS to a remote database and a 16+ character demo password;
+  `demo` also requires `AI_PROVIDER=mock` ([public demo](../operations/public-demo.md#startup-guard)).
 - `POST /api/v1/cases/{id}/status` to `active` answers **409 `plan_not_published`** until the care
   plan has a publication (finding F4 in [week 6](../progress/week-06.md)). The role check still
   comes first, so a coordinator gets 403 whatever the plan's state.
@@ -114,7 +118,10 @@ ends the release work (`v1.0.0-rc.1`) and regenerate the changelog on `main`.
 ## Known limits
 
 - Synthetic data only; the demo has no account self-service, password reset or sign-in throttling.
-- One API instance: sessions live in process memory and are lost on restart.
+- One API instance: sessions live in process memory and are lost on restart; the note disk
+  attaches to that one instance.
+- The public demo has no scheduled reset: a reset drops the database and empties the note disk by
+  hand ([public demo](../operations/public-demo.md#deploy)).
 - `/actuator/health/readiness` is `DOWN` without Redis although requests work (F2).
 - Only the mock model provider exists; any other `AI_PROVIDER` stops startup on purpose (F3).
 - Extraction runs left queued or running by a restart are not retried (F5).
@@ -134,5 +141,5 @@ ends the release work (`v1.0.0-rc.1`) and regenerate the changelog on `main`.
 | Retry and dead letters for interrupted extraction runs | F5 |
 | Metrics, tracing, per-unit AI quotas, upload retention | Operability work after v1 |
 | Database restore rehearsal and incident checklist | Documented runbook only |
-| Demo reset command and onboarding polish | Planned for the release follow-up |
+| Scheduled demo reset and onboarding polish | v1 resets by hand |
 | Report benchmark on a large synthetic data set | Indexes exist; no measured baseline |

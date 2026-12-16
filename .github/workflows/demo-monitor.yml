@@ -1,0 +1,43 @@
+name: Demo monitor
+
+# Outside-in check of the public demo every 30 minutes (scripts/demo_smoke.py): probes through the
+# web proxy, SYNTHETIC_ONLY + mock model + release version, the app shell with its synthetic-only
+# header and security headers, sign-in with Secure cookies, sign-out. Read-only apart from one
+# session. A failing run is the alert (GitHub e-mails on failed scheduled workflows); Render
+# e-mails on failed deploys and crashes (infra/public-demo notification_override).
+#
+# Settings: repository variable DEMO_URL (enables the job, https://… origin), DEMO_EXPECT_VERSION
+# (optional, e.g. 1.0.0-rc.1) and the secret DEMO_SMOKE_PASSWORD (the demo password).
+# docs/operations/public-demo.md has the details.
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-monitor
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Smoke test the public demo
+    if: vars.DEMO_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DEMO_URL: ${{ vars.DEMO_URL }}
+      DEMO_EXPECT_VERSION: ${{ vars.DEMO_EXPECT_VERSION }}
+      CAREBRIDGE_DEMO_PASSWORD: ${{ secrets.DEMO_SMOKE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check the demo from outside
+        run: |
+          args=(--url "$DEMO_URL")
+          if [ -n "$DEMO_EXPECT_VERSION" ]; then args+=(--expect-version "$DEMO_EXPECT_VERSION"); fi
+          python scripts/demo_smoke.py "${args[@]}"

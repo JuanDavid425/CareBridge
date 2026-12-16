@@ -106,6 +106,8 @@ pnpm install && pnpm dev              # web app on :5173 (from the repo root)
 
 Full steps, tests and reset: [docs/getting-started.md](docs/getting-started.md). Demo accounts and synthetic cases: [packages/synthetic-data](packages/synthetic-data/README.md).
 
+Hosted public demo (HTTPS, mock model only, synthetic data only): [docs/operations/public-demo.md](docs/operations/public-demo.md).
+
 ## Documentation
 
 See [docs/README.md](docs/README.md), including [ADR 0001](docs/adr/0001-modular-monolith-synthetic-only.md), the [threat model](docs/security/threat-model.md) and the [role matrix](docs/security/role-matrix.md).

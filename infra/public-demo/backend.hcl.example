@@ -1,0 +1,6 @@
+# Copy to backend.hcl (keep it out of git) and fill in; terraform init -backend-config=backend.hcl
+bucket       = "<state bucket>"
+key          = "carebridge/public-demo.tfstate"
+region       = "<bucket region>"
+encrypt      = true
+use_lockfile = true

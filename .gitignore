@@ -30,3 +30,11 @@ __pycache__/
 # Playwright
 playwright-report/
 test-results/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+backend.hcl
+*.tfvars
+!*.tfvars.example
