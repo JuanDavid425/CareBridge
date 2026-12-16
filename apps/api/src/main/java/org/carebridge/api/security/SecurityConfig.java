@@ -22,6 +22,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.firewall.RequestRejectedHandler;
 
 /**
  * Session-cookie authentication for the React app.
@@ -78,6 +79,12 @@ public class SecurityConfig {
                 .httpBasic(basic -> basic.disable())
                 .headers(headers -> headers.frameOptions(frame -> frame.deny()));
         return http.build();
+    }
+
+    /** Picked up by WebSecurity for requests the HTTP firewall refuses. */
+    @Bean
+    RequestRejectedHandler requestRejectedHandler(JsonSecurityHandlers handlers) {
+        return handlers.rejected();
     }
 
     @Bean

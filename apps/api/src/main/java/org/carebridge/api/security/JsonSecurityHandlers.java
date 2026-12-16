@@ -11,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.firewall.RequestRejectedHandler;
 import org.springframework.stereotype.Component;
 
 /** 401 and 403 responses in the {@link ApiError} envelope instead of HTML or a redirect. */
@@ -36,6 +37,20 @@ class JsonSecurityHandlers {
             } else {
                 write(request, response, HttpStatus.FORBIDDEN, ApiError.forbidden(RequestIdFilter.of(request)));
             }
+        };
+    }
+
+    /**
+     * Requests the firewall refuses before any other filter runs (encoded slashes or dots, ";",
+     * control characters, CR/LF in headers). They get the envelope and the headers the security
+     * headers filter never had the chance to add; nothing from the request is repeated.
+     */
+    RequestRejectedHandler rejected() {
+        return (request, response, ex) -> {
+            response.setHeader("X-Content-Type-Options", "nosniff");
+            response.setHeader("Cache-Control", "no-store");
+            write(request, response, HttpStatus.BAD_REQUEST, "request_rejected",
+                    "The request was refused because its address or headers are not allowed.");
         };
     }
 

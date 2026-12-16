@@ -28,11 +28,19 @@ public final class CareBridgeUser implements UserDetails, CredentialsContainer {
     private String passwordHash;
 
     public CareBridgeUser(Account account) {
+        this(account, null);
+    }
+
+    /**
+     * @param unusablePasswordHash stands in for a missing password hash when the account is used
+     *                             for sign-in, so the password comparison never sees {@code null}
+     */
+    public CareBridgeUser(Account account, String unusablePasswordHash) {
         this.id = account.id();
         this.handle = account.handle();
         this.role = account.role();
         this.enabled = account.canSignIn();
-        this.passwordHash = account.passwordHash();
+        this.passwordHash = account.passwordHash() != null ? account.passwordHash() : unusablePasswordHash;
         List<GrantedAuthority> granted = new ArrayList<>();
         granted.add(new SimpleGrantedAuthority(account.role().authority()));
         account.permissions().stream().sorted().map(SimpleGrantedAuthority::new).forEach(granted::add);

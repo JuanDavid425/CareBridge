@@ -18,6 +18,8 @@
 | [security/no-real-phi.md](security/no-real-phi.md) | No-real-PHI notice |
 | [security/threat-model.md](security/threat-model.md) | Threat model for sign-in, roles and case access; demo-account audit |
 | [security/role-matrix.md](security/role-matrix.md) | Role matrix, scopes and where each check happens |
+| [security/authorization-audit.md](security/authorization-audit.md) | Every API route with its gate and case permission, checked against the code |
+| [security/penetration-tests.md](security/penetration-tests.md) | Attack-style API tests, SQL checks, dependency and container scans, findings |
 | [adr/0001-modular-monolith-synthetic-only.md](adr/0001-modular-monolith-synthetic-only.md) | ADR 0001: architecture and synthetic-only data |
 | [adr/0002-care-plan-publication-record.md](adr/0002-care-plan-publication-record.md) | ADR 0002: care plans published as reviewer-approved snapshots |
 | [progress/week-01.md](progress/week-01.md) | Week 1 progress log |

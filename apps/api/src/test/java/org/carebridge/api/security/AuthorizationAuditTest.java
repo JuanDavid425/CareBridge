@@ -11,11 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +26,7 @@ import org.carebridge.api.careplan.TaskContent;
 import org.carebridge.api.careplan.TaskKind;
 import org.carebridge.api.careplan.TaskStatus;
 import org.carebridge.api.identity.Role;
+import org.carebridge.api.security.AuditedRoutes.Route;
 import org.carebridge.api.testsupport.InMemoryCarePlanStore;
 import org.carebridge.api.testsupport.InMemoryCaseStore;
 import org.carebridge.api.testsupport.InMemoryDocumentStore;
@@ -64,9 +62,6 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 @ActiveProfiles("test")
 class AuthorizationAuditTest {
 
-    private static final Path DOC = Path.of("..", "..", "docs", "security", "authorization-audit.md");
-    private static final Pattern ROW = Pattern.compile(
-            "^\\|\\s*(GET|POST|PUT|PATCH|DELETE)\\s*\\|\\s*(/\\S+)\\s*\\|\\s*([a-z-]+)\\s*\\|.*\\|$");
     private static final Pattern VARIABLE = Pattern.compile("\\{([A-Za-z]+)}");
     private static final LocalDate TODAY = LocalDate.ofInstant(TestIdentityConfig.NOW, ZoneOffset.UTC);
     private static final UUID MAYA = InMemoryIdentityStore.idOf("maya.coordinator");
@@ -102,13 +97,6 @@ class AuthorizationAuditTest {
             "POST /api/v1/cases/{caseId}/plan/tasks/{taskId}/status", "{\"status\": \"done\"}",
             "PATCH /api/v1/cases/{caseId}/plan/tasks/{taskId}", "{\"title\": \"Changed by a probe\"}",
             "PATCH /api/v1/cases/{caseId}", "{\"summary\": \"Changed by a probe\"}");
-
-    record Route(String method, String path, String gate) {
-
-        String key() {
-            return method + " " + path;
-        }
-    }
 
     @Autowired
     private MockMvc mvc;
@@ -156,19 +144,7 @@ class AuthorizationAuditTest {
     }
 
     private static List<Route> documentedRoutes() throws IOException {
-        String doc = Files.readString(DOC, StandardCharsets.UTF_8);
-        int start = doc.indexOf("<!-- routes:start -->");
-        int end = doc.indexOf("<!-- routes:end -->");
-        assertThat(start).as("routes markers in %s", DOC).isNotNegative();
-        assertThat(end).isGreaterThan(start);
-        List<Route> routes = new ArrayList<>();
-        for (String line : doc.substring(start, end).split("\n")) {
-            Matcher m = ROW.matcher(line.strip());
-            if (m.matches()) {
-                routes.add(new Route(m.group(1), m.group(2), m.group(3)));
-            }
-        }
-        return routes;
+        return AuditedRoutes.documented();
     }
 
     /** Controller routes of the application itself; test-only probes and springdoc are left out. */
@@ -207,8 +183,7 @@ class AuthorizationAuditTest {
     }
 
     private MockHttpServletRequestBuilder call(Route route, UUID caseId) {
-        if (route.path().matches(".*/documents(/\\{documentId}/versions)?")
-                && route.method().equals("POST")) {
+        if (route.isMultipartUpload()) {
             // Multipart uploads: a valid synthetic note, so refusals come from the case check.
             return multipart(uri(route, caseId))
                     .file(new MockMultipartFile("file", "note.txt", "text/plain",
