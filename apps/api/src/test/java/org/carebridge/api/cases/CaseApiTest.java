@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.UUID;
+import org.carebridge.api.testsupport.InMemoryCarePlanStore;
 import org.carebridge.api.testsupport.InMemoryCaseStore;
 import org.carebridge.api.testsupport.InMemoryIdentityStore;
 import org.carebridge.api.testsupport.TestCases;
@@ -52,11 +53,15 @@ class CaseApiTest {
     @Autowired
     private InMemoryCaseStore store;
 
+    @Autowired
+    private InMemoryCarePlanStore plans;
+
     private final ObjectMapper json = new ObjectMapper();
 
     @BeforeEach
     void resetCases() {
         store.reset();
+        plans.reset();
     }
 
     private MockHttpSession signIn(String handle) throws Exception {
@@ -363,6 +368,8 @@ class CaseApiTest {
         move(maya, CASE_008, 3, "active", 403);   // whoever plans does not publish
         mvc.perform(get(CASE_008).session(okafor))
                 .andExpect(jsonPath("$.allowedTransitions", contains("planning", "active")));
+        move(okafor, CASE_008, 3, "active", 409);  // nothing published yet
+        plans.publishEmpty(TestCases.CASE_008.caseId(), InMemoryIdentityStore.idOf("okafor.reviewer"));
         move(okafor, CASE_008, 3, "active", 200);
         move(maya, CASE_008, 4, "closed", 200);
 

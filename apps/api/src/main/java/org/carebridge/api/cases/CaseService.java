@@ -45,11 +45,14 @@ public class CaseService {
 
     private final CaseStore store;
     private final CaseAuthorizationService authorization;
+    private final PlanPublicationCheck publications;
     private final Clock clock;
 
-    public CaseService(CaseStore store, CaseAuthorizationService authorization, Clock clock) {
+    public CaseService(CaseStore store, CaseAuthorizationService authorization, PlanPublicationCheck publications,
+            Clock clock) {
         this.store = store;
         this.authorization = authorization;
+        this.publications = publications;
         this.clock = clock;
     }
 
@@ -191,6 +194,10 @@ public class CaseService {
                 .orElseThrow(() -> new CaseConflictException(CaseConflictException.INVALID_TRANSITION,
                         "A case in " + current.status().code() + " cannot move to " + target.code() + "."));
         authorization.require(user, current.ref(), permission);
+        if (target == CaseStatus.ACTIVE && !publications.isPublished(caseId)) {
+            throw new CaseConflictException(CaseConflictException.PLAN_NOT_PUBLISHED,
+                    "Publish the care plan before activating the case.");
+        }
         return store.changeStatus(caseId, expected, current.status(), target, user.id());
     }
 

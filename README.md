@@ -91,7 +91,7 @@ flowchart LR
 | Week 5 | **AI extraction & reviewer workbench** — Add structured extraction contract with mock provider, add proposal review state machine with edit diffs, add reviewer queue with source highlights | ✅ Done |
 | Week 6 | **Patient portal & staging** — Link patient-demo accounts to published cases, add mobile-first patient task view with demo warning | ✅ Done |
 | Week 7 | **Approved-plan summaries & interoperability** — Add versioned summaries generated from approved plans, add synthetic FHIR Patient, Encounter and Task mapping, add coordinator reporting dashboard and export | ✅ Done |
-| Week 8 | **Security, resilience & release** — Audit team and case authorization end to end, add access abuse tests and dependency scans, freeze v1 acceptance scope and write release notes, ship synthetic-only demo with mock model | Planned |
+| Week 8 | **Security, resilience & release** — Audit team and case authorization end to end, add access abuse tests and dependency scans, freeze v1 acceptance scope and write release notes, ship synthetic-only demo with mock model | ✅ Done |
 
 ## Getting started
 
@@ -105,6 +105,8 @@ pnpm install && pnpm dev              # web app on :5173 (from the repo root)
 ```
 
 Full steps, tests and reset: [docs/getting-started.md](docs/getting-started.md). Demo accounts and synthetic cases: [packages/synthetic-data](packages/synthetic-data/README.md).
+
+Hosted public demo (HTTPS, mock model only, synthetic data only): [docs/operations/public-demo.md](docs/operations/public-demo.md).
 
 ## Documentation
 

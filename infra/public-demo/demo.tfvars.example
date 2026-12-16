@@ -1,0 +1,4 @@
+domain           = "demo.carebridge.example"
+image_repository = "ghcr.io/<owner>"
+image_tag        = "<40-character commit SHA built by public-demo-images.yml>"
+# ai_provider stays "mock" (the only value accepted).

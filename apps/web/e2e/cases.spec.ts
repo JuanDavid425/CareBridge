@@ -65,6 +65,38 @@ async function openCase(page: Page, name: string, withReviewer: boolean): Promis
   return page.url();
 }
 
+/** Same-origin API call as the page's account, with its CSRF token. */
+async function api(page: Page, method: 'GET' | 'POST', path: string, data?: unknown) {
+  await page.request.get('/api/v1/auth/csrf');
+  const token = (await page.context().cookies()).find((c) => c.name === 'XSRF-TOKEN')?.value ?? '';
+  return page.request.fetch(path, { method, data, headers: { 'X-XSRF-TOKEN': token } });
+}
+
+function caseApiPath(caseUrl: string): string {
+  return `/api/v1/cases/${caseUrl.split('/').pop()}`;
+}
+
+/** Maya adds one assigned, dated task while planning (plans in review are read-only). */
+async function addOneTask(maya: Page, caseUrl: string) {
+  const me = await (await api(maya, 'GET', '/api/v1/auth/me')).json();
+  const added = await api(maya, 'POST', `${caseApiPath(caseUrl)}/plan/tasks`, {
+    kind: 'follow_up_appointment',
+    title: 'Invented follow-up call',
+    instructions: 'Call the invented number.',
+    audience: 'care_team',
+    dueDate: isoDate(5),
+    assigneeId: me.id ?? me.user?.id,
+  });
+  expect(added.status()).toBe(201);
+}
+
+/** Dr. Okafor publishes the plan he reviewed; activation needs a publication. */
+async function publishPlan(okafor: Page, caseUrl: string) {
+  const base = caseApiPath(caseUrl);
+  const plan = await (await api(okafor, 'GET', `${base}/plan`)).json();
+  expect((await api(okafor, 'POST', `${base}/plan/publish`, { planRevision: plan.revision })).status()).toBe(201);
+}
+
 async function expectStatus(page: Page, label: string) {
   await expect(page.locator('.facts .status')).toHaveText(label);
 }
@@ -80,6 +112,8 @@ test('a case is opened, planned, reviewed, activated and closed by the right peo
   await expect(steps).toHaveText(['Start planning']);
   await maya.getByRole('button', { name: 'Start planning' }).click();
   await expectStatus(maya, 'Planning');
+  await addOneTask(maya, caseUrl);
+  await maya.reload();
   await maya.getByRole('button', { name: 'Send for review' }).click();
   await expectStatus(maya, 'In review');
   // Whoever planned the case does not approve it.
@@ -93,6 +127,13 @@ test('a case is opened, planned, reviewed, activated and closed by the right peo
     'Approve and activate',
   ]);
   await expect(okafor.getByRole('button', { name: 'Edit dates and summary' })).toHaveCount(0);
+  // Nothing is published yet, so the case cannot go live.
+  await okafor.getByRole('button', { name: 'Approve and activate' }).click();
+  await expect(okafor.getByText('Publish the care plan before activating the case.')).toBeVisible();
+  await expectStatus(okafor, 'In review');
+
+  await publishPlan(okafor, caseUrl);
+  await okafor.reload();
   await okafor.getByRole('button', { name: 'Approve and activate' }).click();
   await expectStatus(okafor, 'Active plan');
 

@@ -1,0 +1,11 @@
+# Advisories the dependency scan reports but that cannot reach this API, each with an expiry so the
+# scan fails again once it passes. Reasons: docs/security/penetration-tests.md#dependency-findings.
+# DependencyExposureTest fails if the code starts using the affected feature.
+
+# spring-webmvc 6.2.19: XsltView SSRF/RCE. Fixed only in 7.0.9 (no public 6.2.x fix). The API
+# renders no views (JSON only); there is no XsltView and no "/**" view-rendering mapping.
+CVE-2026-47884 exp:2027-03-31
+
+# spring-webmvc 6.2.19: Server-Sent Events stream corruption with view fragments. Fixed only in
+# 7.0.9. The API sends no Server-Sent Events and renders no view fragments.
+CVE-2026-47890 exp:2027-03-31

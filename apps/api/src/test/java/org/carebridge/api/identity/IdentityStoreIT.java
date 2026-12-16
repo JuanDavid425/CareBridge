@@ -88,10 +88,12 @@ class IdentityStoreIT {
 
     @Test
     void roleMatrixIsSeededByTheMigration() {
-        assertThat(store.roleMatrix()).hasSize(19)
+        // Rows from V3 to V11; RoleMatrixDocTest keeps docs/security/role-matrix.md equal to them.
+        assertThat(store.roleMatrix()).hasSize(23)
                 .contains(new RolePermission(Role.COORDINATOR, "case.update", RolePermission.Scope.UNIT))
                 .contains(new RolePermission(Role.REVIEWER, "proposal.review", RolePermission.Scope.UNIT))
                 .contains(new RolePermission(Role.PATIENT, "plan.read_published", RolePermission.Scope.OWN_CASE))
+                .contains(new RolePermission(Role.REVIEWER, "report.read", RolePermission.Scope.UNIT))
                 .noneMatch(row -> row.role() == Role.ADMIN && row.permission().startsWith("case."))
                 .noneMatch(row -> row.role() == Role.COORDINATOR && row.permission().equals("proposal.review"));
     }

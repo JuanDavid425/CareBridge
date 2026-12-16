@@ -83,6 +83,16 @@ public class InMemoryIdentityStore implements IdentityStore {
         accounts.put(account.id(), account);
     }
 
+    /** Simulates an administrator giving a signed-in account another role (memberships kept). */
+    public void changeRole(String handle, Role role) {
+        findByHandle(handle).ifPresent(a -> add(a.handle(), role, a.passwordHash(), a.active(), a.memberships()));
+    }
+
+    /** Undoes {@link #changeRole} and {@link #deactivate}; tests call it in {@code @AfterEach}. */
+    public void restore(String handle, Role role) {
+        findByHandle(handle).ifPresent(a -> add(a.handle(), role, a.passwordHash(), true, a.memberships()));
+    }
+
     /** Simulates an administrator deactivating an account while it is signed in. */
     public void deactivate(String handle) {
         findByHandle(handle).ifPresent(a -> accounts.put(a.id(), new Account(a.id(), a.handle(), a.email(),

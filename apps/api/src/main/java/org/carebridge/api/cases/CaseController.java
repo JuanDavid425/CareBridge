@@ -201,7 +201,8 @@ public class CaseController {
     }
 
     @PostMapping("/cases/{caseId}/status")
-    @Operation(summary = "Move a case to its next status; requires If-Match")
+    @Operation(summary = "Move a case to its next status; requires If-Match. 409 invalid_transition, "
+            + "plan_not_published (activation needs a published care plan)")
     public ResponseEntity<CaseView> changeStatus(@PathVariable UUID caseId,
             @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody StatusChangeRequest request,

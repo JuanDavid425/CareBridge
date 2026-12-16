@@ -59,6 +59,65 @@ jobs:
       - run: python -m carebridge_synthetic check seed/demo-seed.json
       - run: python -m unittest discover -s tests -v
 
+  dependency-scan:
+    name: Dependency and container scan
+    runs-on: ubuntu-latest
+    env:
+      TRIVY_VERSION: 0.77.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Build the API jar
+        working-directory: apps/api
+        run: mvn -B -ntp -DskipTests package
+      - name: Install Trivy (checksum-verified release binary)
+        run: |
+          base="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
+          archive="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -sSfLO "$base/$archive"
+          curl -sSfLO "$base/trivy_${TRIVY_VERSION}_checksums.txt"
+          grep " ${archive}\$" "trivy_${TRIVY_VERSION}_checksums.txt" | sha256sum -c -
+          tar -xzf "$archive" trivy
+          sudo mv trivy /usr/local/bin/trivy
+      # The fat jar holds exactly the Java libraries that ship; scanning it needs no Maven lookups.
+      - name: Scan the API jar (HIGH/CRITICAL fail the job)
+        run: >-
+          trivy rootfs --scanners vuln --severity HIGH,CRITICAL --exit-code 1
+          --ignorefile apps/api/.trivyignore apps/api/target/
+      - name: Scan Dockerfiles for misconfiguration
+        run: trivy config --severity HIGH,CRITICAL --exit-code 1 --skip-dirs node_modules .
+      - name: Build and scan the API image (OS packages + jar)
+        run: |
+          docker build -t carebridge-api:ci apps/api
+          trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            --ignorefile apps/api/.trivyignore carebridge-api:ci
+      - name: Build and scan the web image (nginx + static app)
+        run: |
+          docker build -t carebridge-web:ci apps/web
+          trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 carebridge-web:ci
+
+  public-demo-config:
+    name: Public demo Terraform
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: infra/public-demo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.13.4
+      # No backend and no cloud credentials: the tests plan against mocked providers.
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate
+      - run: terraform test
+
   secrets:
     name: No committed credentials
     runs-on: ubuntu-latest

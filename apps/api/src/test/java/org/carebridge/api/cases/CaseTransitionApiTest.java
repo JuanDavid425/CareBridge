@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
+import org.carebridge.api.testsupport.InMemoryCarePlanStore;
 import org.carebridge.api.testsupport.InMemoryCaseStore;
 import org.carebridge.api.testsupport.InMemoryIdentityStore;
 import org.carebridge.api.testsupport.TestCases;
@@ -54,12 +55,16 @@ class CaseTransitionApiTest {
     @Autowired
     private InMemoryCaseStore store;
 
+    @Autowired
+    private InMemoryCarePlanStore plans;
+
     private MockHttpSession maya;
     private MockHttpSession okafor;
 
     @BeforeEach
     void signInBoth() throws Exception {
         store.reset();
+        plans.reset();
         maya = signIn("maya.coordinator");
         okafor = signIn("okafor.reviewer");
     }
@@ -89,7 +94,17 @@ class CaseTransitionApiTest {
     private void walkTo(CaseStatus target) throws Exception {
         for (int i = 0; i < target.ordinal(); i++) {
             CaseStatus to = PATH.get(i);
+            if (to == CaseStatus.ACTIVE) {
+                publish();
+            }
             move(to == CaseStatus.ACTIVE ? okafor : maya, i + 1, to).andExpect(status().isOk());
+        }
+    }
+
+    /** Activation needs a published plan; an empty one is enough for lifecycle tests. */
+    private void publish() {
+        if (plans.publications(CASE_ID).isEmpty()) {
+            plans.publishEmpty(CASE_ID, InMemoryIdentityStore.idOf("okafor.reviewer"));
         }
     }
 
@@ -178,6 +193,7 @@ class CaseTransitionApiTest {
     @Test
     void aSecondDecisionOnTheSameReviewIsStaleNotInvalid() throws Exception {
         walkTo(CaseStatus.REVIEW);
+        publish();
         move(okafor, 3, CaseStatus.ACTIVE).andExpect(status().isOk());
         move(okafor, 3, CaseStatus.PLANNING)
                 .andExpect(status().isPreconditionFailed())
@@ -189,6 +205,32 @@ class CaseTransitionApiTest {
                 .andExpect(jsonPath("$[3].toStatus").value("active"))
                 .andExpect(jsonPath("$[3].actor").value("okafor.reviewer (DEMO)"))
                 .andExpect(jsonPath("$[3].version").value(4));
+    }
+
+    /** ADR 0002: patients only ever see approved plans, so a case cannot go live without one. */
+    @Test
+    void aCaseWithoutAPublishedPlanCannotBeActivated() throws Exception {
+        walkTo(CaseStatus.REVIEW);
+        Snapshot before = snapshot();
+        move(okafor, 3, CaseStatus.ACTIVE)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("plan_not_published"))
+                .andExpect(jsonPath("$.error.message").value("Publish the care plan before activating the case."));
+        assertThat(snapshot()).isEqualTo(before);
+
+        // Sending the case back for changes needs no publication.
+        move(okafor, 3, CaseStatus.PLANNING).andExpect(status().isOk());
+        move(maya, 4, CaseStatus.REVIEW).andExpect(status().isOk());
+        publish();
+        move(okafor, 5, CaseStatus.ACTIVE).andExpect(status().isOk());
+    }
+
+    /** The permission check comes first: a coordinator learns nothing about the plan's state. */
+    @Test
+    void theRoleIsCheckedBeforeThePublication() throws Exception {
+        walkTo(CaseStatus.REVIEW);
+        move(maya, 3, CaseStatus.ACTIVE).andExpect(status().isForbidden());
+        assertThat(snapshot().status()).isEqualTo(CaseStatus.REVIEW);
     }
 
     @Test

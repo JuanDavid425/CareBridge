@@ -10,6 +10,7 @@ public class CaseConflictException extends RuntimeException {
 
     public static final String INVALID_TRANSITION = "invalid_transition";
     public static final String CASE_CLOSED = "case_closed";
+    public static final String PLAN_NOT_PUBLISHED = "plan_not_published";
 
     private final String code;
 

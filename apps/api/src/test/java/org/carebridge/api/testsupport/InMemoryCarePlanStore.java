@@ -47,6 +47,15 @@ public class InMemoryCarePlanStore implements CarePlanStore {
         proposalIds.clear();
     }
 
+    /**
+     * Records an empty publication for the case, for tests that only need a case to be activatable
+     * (activation needs a published plan).
+     */
+    public synchronized PlanPublication publishEmpty(UUID caseId, UUID reviewerId) {
+        plans.computeIfAbsent(caseId, id -> new CarePlan(UUID.randomUUID(), id, 0, null, null, List.of()));
+        return publish(caseId, reviewerId, plan -> List.of());
+    }
+
     /** Every task of every plan, for the in-memory task report. */
     public synchronized List<CarePlanTask> allTasks() {
         return List.copyOf(tasks.values());

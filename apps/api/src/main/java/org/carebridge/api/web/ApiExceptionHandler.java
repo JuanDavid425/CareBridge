@@ -29,11 +29,19 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /** Maps request errors to the {@link ApiError} envelope. */
 @RestControllerAdvice
@@ -63,6 +71,57 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<ApiError> unreadable(HttpServletRequest request) {
+        return ResponseEntity.badRequest()
+                .body(ApiError.of("malformed_request", "The request body could not be read.",
+                        RequestIdFilter.of(request)));
+    }
+
+    // ---- framework refusals -------------------------------------------------------------------
+    // Without these, Spring answers with an empty body (or the HTML/JSON of /error) that differs
+    // from every other refusal. The envelope never repeats the method, type or path that was sent.
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    ResponseEntity<ApiError> unsupportedMediaType(HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                .body(ApiError.of("unsupported_media_type", "This endpoint does not accept that content type.",
+                        RequestIdFilter.of(request)));
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    ResponseEntity<ApiError> notAcceptable(HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_ACCEPTABLE)
+                .body(ApiError.of("not_acceptable", "This endpoint answers in JSON only.",
+                        RequestIdFilter.of(request)));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    ResponseEntity<ApiError> methodNotAllowed(HttpRequestMethodNotSupportedException ex,
+            HttpServletRequest request) {
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED);
+        if (ex.getSupportedHttpMethods() != null) {
+            response.allow(ex.getSupportedHttpMethods().toArray(org.springframework.http.HttpMethod[]::new));
+        }
+        return response.body(ApiError.of("method_not_allowed", "This endpoint does not support that method.",
+                RequestIdFilter.of(request)));
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    ResponseEntity<ApiError> noRoute(HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiError.of("not_found", "There is nothing at this address.", RequestIdFilter.of(request)));
+    }
+
+    @ExceptionHandler({MissingServletRequestParameterException.class, MissingServletRequestPartException.class,
+            MissingRequestHeaderException.class})
+    ResponseEntity<ApiError> missingPart(HttpServletRequest request) {
+        return ResponseEntity.badRequest()
+                .body(ApiError.of("malformed_request", "A required part of the request is missing.",
+                        RequestIdFilter.of(request)));
+    }
+
+    /** A multipart body that cannot be parsed (size limits have their own handler above). */
+    @ExceptionHandler(MultipartException.class)
+    ResponseEntity<ApiError> badMultipart(HttpServletRequest request) {
         return ResponseEntity.badRequest()
                 .body(ApiError.of("malformed_request", "The request body could not be read.",
                         RequestIdFilter.of(request)));

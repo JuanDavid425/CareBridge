@@ -7,7 +7,12 @@ COPY src ./src
 RUN mvn -B -ntp -DskipTests package
 
 FROM eclipse-temurin:21-jre
-RUN useradd --system --uid 10001 carebridge \
+# Security updates published after the base image was built, and no Pebble service manager: the
+# container runs one java process, and Pebble's Go binary carried standard-library advisories.
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* /usr/bin/pebble \
+    && useradd --system --uid 10001 carebridge \
     && mkdir -p /data/documents && chown carebridge /data/documents && chmod 700 /data/documents
 WORKDIR /app
 COPY --from=build /src/target/carebridge-api-*.jar app.jar
