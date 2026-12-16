@@ -15,15 +15,15 @@ import java.util.regex.Pattern;
  * The routes table of docs/security/authorization-audit.md. {@link AuthorizationAuditTest} keeps it
  * equal to the routes the API registers; the other security suites probe every route listed in it.
  */
-final class AuditedRoutes {
+public final class AuditedRoutes {
 
     static final Path DOC = Path.of("..", "..", "docs", "security", "authorization-audit.md");
     private static final Pattern ROW = Pattern.compile(
             "^\\|\\s*(GET|POST|PUT|PATCH|DELETE)\\s*\\|\\s*(/\\S+)\\s*\\|\\s*([a-z-]+)\\s*\\|.*\\|$");
 
-    record Route(String method, String path, String gate) {
+    public record Route(String method, String path, String gate) {
 
-        String key() {
+        public String key() {
             return method + " " + path;
         }
 
@@ -35,7 +35,7 @@ final class AuditedRoutes {
     private AuditedRoutes() {
     }
 
-    static List<Route> documented() throws IOException {
+    public static List<Route> documented() throws IOException {
         String doc = Files.readString(DOC, StandardCharsets.UTF_8);
         int start = doc.indexOf("<!-- routes:start -->");
         int end = doc.indexOf("<!-- routes:end -->");

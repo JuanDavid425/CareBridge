@@ -43,6 +43,10 @@ For `POST /api/v1/cases/{id}/status`:
    `ETag`.
 5. The move is part of the lifecycle → otherwise **409 `invalid_transition`**.
 6. The account holds the move's permission → otherwise **403 `forbidden`**.
+7. Moving to `active` needs a published care plan ([ADR 0002](../adr/0002-care-plan-publication-record.md))
+   → otherwise **409 `plan_not_published`** ("Publish the care plan before activating the case.").
+   Patients only ever read published plans, so a case cannot go live without one. Sending a case
+   back to planning needs no publication.
 
 The version is checked before the move on purpose: a screen that missed a change made elsewhere
 gets the reload prompt, not "cannot move" for a status it never showed. For example, if a reviewer
@@ -77,7 +81,8 @@ Greta Holm (DEMO), age band 70–79, is going home from Cardiology Step-Down (DE
    ![New case form](screenshots/01-new-case-form.png)
 
 2. Maya starts planning (v2) and sends the case for review (v3). She cannot approve it herself.
-3. Dr. Okafor sees *Request changes* and *Approve and activate*. He approves (v4, *Active plan*).
+3. Dr. Okafor sees *Request changes* and *Approve and activate*. He publishes the care plan, then
+   approves (v4, *Active plan*).
 
    ![Reviewer decision](screenshots/02-reviewer-decision.png)
 

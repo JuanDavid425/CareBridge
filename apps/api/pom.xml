@@ -13,7 +13,7 @@
 
   <groupId>org.carebridge</groupId>
   <artifactId>carebridge-api</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>1.0.0-rc.1</version>
   <name>CareBridge API</name>
   <description>Post-discharge care coordination API (synthetic data only)</description>
 

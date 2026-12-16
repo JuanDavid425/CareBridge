@@ -33,7 +33,7 @@ The API logs of runs 1 and 2 were searched for lines of the sample note: none fo
 | F1 | Restarting the API re-seeds Case 008 back to `open` but keeps its notes, proposals, tasks and publication, so the portal shows a published plan for an `open` case | Documented: restart is not a reset; the runbook resets database and notes together. A fixture reset command that clears demo-created rows is planned with the release work (week 8) |
 | F2 | `/actuator/health/readiness` is `DOWN` without Redis although every request works | Kept: Redis is part of the target deployment; the runbook says readiness needs it |
 | F3 | `AI_PROVIDER` set to anything but `mock` stops startup with a missing-bean error | Kept as fail-safe (no note can reach an unconfigured model); runbook explains the message. A hosted/local provider with timeouts is still open |
-| F4 | A reviewer can still activate a case whose plan was never published ([ADR 0002](../adr/0002-care-plan-publication-record.md)) | Open; the walkthrough always publishes first. Fix with the case-lifecycle hardening |
+| F4 | A reviewer can still activate a case whose plan was never published ([ADR 0002](../adr/0002-care-plan-publication-record.md)) | Fixed in 1.0.0-rc.1: activation answers 409 `plan_not_published` until the plan has a publication |
 | F5 | Model runs left `queued`/`running` by an API restart are never retried | Open; the walkthrough waits for its run before continuing |
 
 ## Not done
